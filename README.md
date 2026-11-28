@@ -36,6 +36,8 @@ Key-gated upgrades (all optional): `STT_PROVIDER=sarvam` + `SARVAM_API_KEY`,
 - `SETUP.md` — fresh-machine runbook · `DEMO.md` — 3-min video script
 - `plan.md` — full build plan (Phases 0–5) · `pitch-deck/` — submission PDF
 - Demo video: _link added at submission_ · Live link: _optional_
+- Quality gates: `npm test` (Vitest) · `npm run lint` · `npx tsc --noEmit` ·
+  `npm run build` · `npm run qa` (full pipeline: hygiene, API, seed, Docker)
 
 ## API
 
