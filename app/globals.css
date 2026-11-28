@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --color-clinical: #ffffff;
+  --color-teal-brand: #0f766e;
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, "Noto Sans Devanagari", "Mangal", Arial, sans-serif;
+}
+
+/* Mic pulse ring (plan.md §5) */
+@keyframes mic-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 18px rgba(15, 118, 110, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0);
+  }
+}
+
+.mic-listening {
+  animation: mic-pulse 1.6s ease-out infinite;
+}
+
+/* Live waveform bars */
+@keyframes wave-bar {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.wave-bar {
+  transform-origin: center;
+  animation: wave-bar 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-listening,
+  .wave-bar {
+    animation: none;
+  }
+}

@@ -1,0 +1,49 @@
+# SETUP — fresh-machine runbook (plan.md Phase 4)
+
+## Prereqs
+
+- Docker Desktop (or `docker engine` + compose plugin), **or** Node 22 + npm for local dev
+- Chrome (mic permission) for the voice path; any browser for tap fallback
+- No API keys. No `.env` file needed.
+
+## Docker (judge path)
+
+```bash
+docker compose up --build
+```
+
+- Wait for `healthy` (polls `/api/health`), open http://localhost:3000
+- Main screen renders with mock sign-in even with zero env
+- Reset DB: `docker compose down -v && docker compose up --build`
+
+## Local dev
+
+```bash
+npm i
+npm run db:seed   # 3 users + 3 cases + 2 Rxs (idempotent — run twice safely)
+npm run dev       # http://localhost:3000
+```
+
+## Mock users (no passwords)
+
+| Card | Role | Can open |
+|---|---|---|
+| Meena Devi (मरीज़) | PATIENT | patient flow |
+| Dr. Sharma (डॉक्टर) | DOCTOR | + `/doctor` queue |
+| ASHA Worker (सहायक) | HELPER | + `/doctor` queue |
+
+## Optional keys (all blank-safe)
+
+| Var | Enables | Without it |
+|---|---|---|
+| `STT_PROVIDER=sarvam` + `SARVAM_API_KEY` | server STT | browser voice, “key not set” badge |
+| `LLM_API_KEY` | LLM entity extract | local Hinglish parser |
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Mic blocked | allow mic in Chrome site settings; tap fallback still works |
+| Port 3000 busy | `PORT=3001 npm run dev` (compose: edit `compose.yaml` port) |
+| Stale DB | delete `data/bhasha.db` (local) or `docker compose down -v` |
+| `vitest` fails | `npm i --legacy-peer-deps`, rerun `npx vitest run` |

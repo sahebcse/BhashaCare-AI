@@ -1,0 +1,27 @@
+# BhashaCare-AI — single-service compose (plan.md §2).
+# Boots with NO .env and NO keys: app defaults to browser voice + local parser.
+name: bhashacare-ai
+
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - sqlite-data:/app/data
+    environment:
+      # All optional — app works when every one is unset (offline/keyless mode).
+      - STT_PROVIDER=${STT_PROVIDER:-browser}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - SQLITE_PATH=/app/data/bhasha.db
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  sqlite-data:
