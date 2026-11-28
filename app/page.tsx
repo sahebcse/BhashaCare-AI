@@ -8,12 +8,8 @@ import { TranscriptView } from "@/components/voice/TranscriptView";
 import { ConfirmBar } from "@/components/voice/ConfirmBar";
 import { SymptomCard } from "@/components/case/SymptomCard";
 import { useMockUser } from "@/components/layout/MockUserBar";
-import {
-  startListening,
-  stopSpeaking,
-  speak,
-  type ListenHandlers,
-} from "@/lib/voice";
+import { startListening, stopSpeaking, speak, type ListenHandlers } from "@/lib/voice";
+import { toast } from "@/lib/toast";
 import type { ParseResult } from "@/lib/parse-hinglish";
 
 type Phase = "idle" | "listening" | "parsing" | "reviewing" | "saving" | "queued";
@@ -120,6 +116,7 @@ export default function Home() {
       const data = await res.json();
       setCaseId(data.id);
       setPhase("queued");
+      toast("आपकी बात दर्ज हो गई — डॉक्टर जल्द देखेंगे।");
       speak("आपकी बात दर्ज हो गई। डॉक्टर जल्द देखेंगे।", user?.lang ?? "hi");
     } catch {
       setError("केस सेव नहीं हुआ — फिर कोशिश करें।");

@@ -168,12 +168,24 @@ try {
   check("seed idempotent", false);
 }
 
-// ---- 5. Unit tests ----
+// ---- 5. Unit tests + parse-hinglish line coverage ≥90% (plan.md Phase 5 #5) ----
 try {
-  execSync("npx vitest run", { cwd: ROOT, stdio: "ignore" });
+  execSync("npx vitest run --coverage", { cwd: ROOT, stdio: "ignore" });
   check("vitest green", true);
 } catch {
   check("vitest green", false);
+}
+try {
+  const summary = JSON.parse(
+    fs.readFileSync(path.join(ROOT, "coverage", "coverage-summary.json"), "utf8")
+  );
+  const key = Object.keys(summary).find((k) =>
+    k.replace(/\\/g, "/").endsWith("lib/parse-hinglish.ts")
+  );
+  const pct = key ? summary[key].lines.pct : 0;
+  check("parse-hinglish line coverage ≥90%", pct >= 90, `${pct}% lines`);
+} catch {
+  check("parse-hinglish line coverage ≥90%", false, "no coverage summary");
 }
 
 // ---- 7. Artifacts ----

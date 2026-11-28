@@ -12,6 +12,7 @@ import { RxCard } from "@/components/case/RxCard";
 import { useMockUser } from "@/components/layout/MockUserBar";
 import { canAccessDoctor } from "@/lib/mock-users";
 import { startListening, stopSpeaking } from "@/lib/voice";
+import { toast } from "@/lib/toast";
 import type { DoseItem } from "@/lib/parse-hinglish";
 
 interface QueueCase {
@@ -123,6 +124,7 @@ export default function DoctorPage() {
       if (!res.ok) throw new Error("prescribe failed");
       const data = await res.json();
       setRx({ items: data.items, instructionsHi: data.instructionsHi });
+      toast("नुस्खा सेव हो गया।");
     } catch {
       setError("नुस्खा सेव नहीं हुआ — फिर कोशिश करें।");
     } finally {
@@ -142,6 +144,7 @@ export default function DoctorPage() {
     setRx(null);
     setDictation("");
     setBusy(false);
+    toast("केस बंद हो गया।");
     await load();
   };
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MockUserBar } from "./MockUserBar";
+import { Toaster } from "@/components/ui/Toaster";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           BhashaCare-AI prototype · mock sign-in, no real data · Round 2 build
         </div>
       </footer>
+      <Toaster />
     </div>
   );
 }

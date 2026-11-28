@@ -39,6 +39,10 @@ yarn-error.log*
 *.db-wal
 *.db-shm
 
+# python + misc build output
+__pycache__/
+*.tsbuildinfo
+
 # vercel
 .vercel
 
