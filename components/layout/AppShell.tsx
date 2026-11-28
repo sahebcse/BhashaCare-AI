@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { MockUserBar } from "./MockUserBar";
+import { MockUserBar, useMockUser } from "./MockUserBar";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { useI18n } from "@/components/i18n/LanguageContext";
+import { canAccessDoctor } from "@/lib/mock-users";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { tr } = useI18n();
+  const { user } = useMockUser();
+  const showDoctor = canAccessDoctor(user);
   return (
     <div className="flex min-h-full flex-col bg-teal-50/50">
       <header className="border-b border-teal-100 bg-white">
@@ -26,21 +29,29 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="block text-xs text-slate-500">{tr("app.speakCare")}</span>
             </span>
           </Link>
-          <nav className="flex items-center gap-2 text-sm font-semibold">
+          <nav className="flex items-center gap-2 text-sm font-semibold" aria-label="Main">
             <Link href="/" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
-              {tr("nav.patient")}
+              {tr("nav.home")}
             </Link>
-            <Link href="/doctor" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
-              {tr("nav.doctor")}
-            </Link>
-            <Link href="/login" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
-              {tr("nav.login")}
-            </Link>
+            {showDoctor && (
+              <Link href="/doctor" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+                {tr("nav.doctor")}
+              </Link>
+            )}
+            {!user ? (
+              <Link href="/login" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+                {tr("nav.login")}
+              </Link>
+            ) : (
+              <Link href="/login" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+                {user.name.split(" ")[0]}
+              </Link>
+            )}
             <LanguageSwitcher />
           </nav>
         </div>
         <div className="mx-auto w-full max-w-4xl px-4 pb-3">
-          <MockUserBar compact />
+          {user && <MockUserBar compact />}
         </div>
       </header>
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">{children}</main>

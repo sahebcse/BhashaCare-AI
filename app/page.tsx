@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { MicButton } from "@/components/voice/MicButton";
@@ -21,13 +23,16 @@ import { toast } from "@/lib/toast";
 
 type Phase = "idle" | "listening" | "parsing" | "reviewing" | "saving" | "queued";
 
+const LAST_CASE_KEY = "bhasha-last-case";
+
 /**
- * Phase 1 (+6 i18n) — patient voice intake. Every string localised; spoken
- * prompts use the selected language; confirm gate unchanged.
+ * Homepage — Sugam-style hero + 4 benefit boxes, then the voice flow.
+ * Mock sign-in lives ONLY on /login (plan.md §4/§6).
  */
 export default function Home() {
   const { user, ready } = useMockUser();
   const { tr, lang } = useI18n();
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("idle");
   const [interim, setInterim] = useState("");
   const [finalText, setFinalText] = useState("");
@@ -36,6 +41,16 @@ export default function Home() {
   const [typed, setTyped] = useState("");
   const [caseId, setCaseId] = useState<string | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
+  const consultRef = useRef<HTMLDivElement>(null);
+
+  const needLogin = (dest?: string) => {
+    router.push(`/login?next=${encodeURIComponent(dest ?? "/")}`);
+  };
+
+  const scrollToConsult = (autostart: boolean) => {
+    consultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (autostart) setTimeout(startMic, 450);
+  };
 
   const runParse = async (transcript: string) => {
     setPhase("parsing");
@@ -71,6 +86,10 @@ export default function Home() {
   };
 
   const startMic = () => {
+    if (!user) {
+      needLogin("/");
+      return;
+    }
     stopSpeaking();
     setError(null);
     setParse(null);
@@ -78,7 +97,7 @@ export default function Home() {
     setInterim("");
     setPhase("listening");
     stopRef.current = startListening({
-      lang: user?.lang ?? lang,
+      lang: user.lang ?? lang,
       onInterim: setInterim,
       onFinal: handleFinal,
       onError: (msg) => {
@@ -121,12 +140,82 @@ export default function Home() {
       if (!res.ok) throw new Error("save failed");
       const data = await res.json();
       setCaseId(data.id);
+      try {
+        window.localStorage.setItem(LAST_CASE_KEY, data.id);
+      } catch {
+        /* ignore */
+      }
       setPhase("queued");
       toast(tr("home.savedToast"));
       speak(tr("home.queuedTitle"), lang);
     } catch {
       setError(tr("home.saveFail"));
       setPhase("reviewing");
+    }
+  };
+
+  const openMyPrescription = () => {
+    if (!user) {
+      needLogin("/");
+      return;
+    }
+    try {
+      const last = window.localStorage.getItem(LAST_CASE_KEY);
+      if (last) {
+        router.push(`/case/${last}`);
+        return;
+      }
+    } catch {
+      /* ignore */
+    }
+    scrollToConsult(true);
+  };
+
+  const boxes = [
+    {
+      key: "speak",
+      icon: "🎤",
+      bg: "bg-pink-100 hover:bg-pink-200",
+      shadow: "hover:shadow-pink-300",
+      title: tr("box.speakTitle"),
+      desc: tr("box.speakDesc"),
+    },
+    {
+      key: "listen",
+      icon: "🔊",
+      bg: "bg-green-100 hover:bg-green-200",
+      shadow: "hover:shadow-green-300",
+      title: tr("box.listenTitle"),
+      desc: tr("box.listenDesc"),
+    },
+    {
+      key: "doctors",
+      icon: "🩺",
+      bg: "bg-blue-100 hover:bg-blue-200",
+      shadow: "hover:shadow-blue-300",
+      title: tr("box.doctorsTitle"),
+      desc: tr("box.doctorsDesc"),
+    },
+    {
+      key: "login",
+      icon: "👥",
+      bg: "bg-orange-100 hover:bg-orange-200",
+      shadow: "hover:shadow-orange-300",
+      title: tr("box.loginTitle"),
+      desc: tr("box.loginDesc"),
+    },
+  ];
+
+  const handleBox = (key: string) => {
+    if (key === "speak") {
+      if (user) scrollToConsult(true);
+      else needLogin("/");
+    } else if (key === "listen") {
+      openMyPrescription();
+    } else if (key === "doctors") {
+      router.push("/doctor");
+    } else {
+      router.push("/login");
     }
   };
 
@@ -137,99 +226,135 @@ export default function Home() {
       <section className="rounded-2xl bg-gradient-to-r from-teal-800 to-teal-600 p-6 text-white sm:p-8" lang={lang}>
         <h1 className="text-2xl font-extrabold sm:text-3xl">{tr("home.heroTitle")}</h1>
         <p className="mt-2 text-teal-50">{tr("home.heroSub")}</p>
+        {!user && (
+          <Link
+            href="/login"
+            className="mt-4 inline-flex min-h-[48px] items-center rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600"
+          >
+            {tr("nav.login")}
+          </Link>
+        )}
       </section>
 
-      {!user && (
-        <Card>
-          <p className="font-semibold text-slate-800">{tr("home.noUser")}</p>
-          <p className="text-sm text-slate-500">{tr("home.noUserSub")}</p>
-        </Card>
-      )}
+      <div className="my-2">
+        <h2 className="w-full text-center text-xl font-bold text-slate-900 sm:text-2xl">
+          {tr("home.whatToday")}
+        </h2>
+        <div className="my-4 grid gap-4 sm:grid-cols-2">
+          {boxes.map((b) => (
+            <button
+              key={b.key}
+              type="button"
+              onClick={() => handleBox(b.key)}
+              className={`flex items-center justify-between rounded-2xl px-4 py-4 text-left shadow-sm transition hover:shadow-lg ${b.bg} ${b.shadow}`}
+            >
+              <span className="ml-2 flex flex-col items-start">
+                <span className="text-lg font-bold text-slate-900 sm:text-xl">{b.title}</span>
+                <span className="mt-1 text-sm font-semibold text-slate-700">{b.desc}</span>
+              </span>
+              <span aria-hidden className="shrink-0 text-6xl">
+                {b.icon}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {phase === "queued" ? (
-        <Card>
-          <p className="text-xl font-bold text-teal-900" lang={lang}>
-            ✓ {tr("home.queuedTitle")}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            Case {caseId} · {tr("home.queued")}
-          </p>
-          <Button onClick={reset} className="mt-3">
-            {tr("home.newCase")}
-          </Button>
-        </Card>
-      ) : (
-        <>
-          <div className="flex justify-center py-2">
-            <MicButton
-              listening={phase === "listening"}
-              onTap={startMic}
-              disabled={!user || phase === "parsing" || phase === "saving"}
-              labelSpeak={tr("home.micHint")}
-              labelListening={tr("home.listening")}
-              unsupportedNote={tr("home.typeFallback")}
-            />
-          </div>
-
-          <TranscriptView interim={interim} finalText={finalText} />
-
-          {phase === "parsing" && (
-            <p className="animate-pulse text-center text-teal-800" lang={lang}>
-              {tr("home.parsing")}
-            </p>
-          )}
-
-          {error && (
-            <p className="rounded-xl bg-amber-50 p-3 text-center text-amber-900" lang={lang}>
-              {error}
-            </p>
-          )}
-
-          {parse && (phase === "reviewing" || phase === "saving") && (
-            <>
-              <SymptomCard
-                symptoms={parse.symptoms}
-                severity={parse.severity}
-                durationDays={parse.durationDays}
-                followUpQ={followUpText(parse.followUpKey, lang, parse.followUpQ)}
-              />
-              <ConfirmBar
-                active={phase === "reviewing"}
-                onYes={confirmCase}
-                onNo={reset}
-              />
-              {phase === "saving" && (
-                <p className="animate-pulse text-center text-teal-800">{tr("home.saving")}</p>
-              )}
-            </>
-          )}
-
-          {/* Tap fallback — always present, never required (plan.md §5) */}
+      <div ref={consultRef} className="scroll-mt-24" id="consult">
+        {phase === "queued" ? (
           <Card>
-            <label htmlFor="typed" className="text-sm font-semibold text-slate-700">
-              {tr("home.typeFallback")}
-            </label>
-            <div className="mt-2 flex gap-2">
-              <input
-                id="typed"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                placeholder={tr("home.typePh")}
-                className="min-h-[48px] flex-1 rounded-xl border border-slate-200 px-3"
-              />
-              <Button
-                disabled={!typed.trim() || !user}
-                onClick={() => {
-                  setFinalText(typed.trim());
-                  void runParse(typed.trim());
-                }}
-              >
-                {tr("home.go")}
-              </Button>
+            <p className="text-xl font-bold text-teal-900" lang={lang}>
+              ✓ {tr("home.queuedTitle")}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">
+              Case {caseId} · {tr("home.queued")}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button onClick={reset}>{tr("home.newCase")}</Button>
+              {caseId && (
+                <Button variant="secondary" onClick={() => router.push(`/case/${caseId}`)}>
+                  {tr("box.listenTitle")}
+                </Button>
+              )}
             </div>
           </Card>
-        </>
-      )}
+        ) : (
+          <>
+            <div className="flex justify-center py-2">
+              <MicButton
+                listening={phase === "listening"}
+                onTap={startMic}
+                disabled={phase === "parsing" || phase === "saving"}
+                labelSpeak={tr("home.micHint")}
+                labelListening={tr("home.listening")}
+                unsupportedNote={tr("home.typeFallback")}
+              />
+            </div>
+
+            <TranscriptView interim={interim} finalText={finalText} />
+
+            {phase === "parsing" && (
+              <p className="animate-pulse text-center text-teal-800" lang={lang}>
+                {tr("home.parsing")}
+              </p>
+            )}
+
+            {error && (
+              <p className="rounded-xl bg-amber-50 p-3 text-center text-amber-900" lang={lang}>
+                {error}
+              </p>
+            )}
+
+            {parse && (phase === "reviewing" || phase === "saving") && (
+              <>
+                <SymptomCard
+                  symptoms={parse.symptoms}
+                  severity={parse.severity}
+                  durationDays={parse.durationDays}
+                  followUpQ={followUpText(parse.followUpKey, lang, parse.followUpQ)}
+                />
+                <ConfirmBar
+                  active={phase === "reviewing"}
+                  onYes={confirmCase}
+                  onNo={reset}
+                />
+                {phase === "saving" && (
+                  <p className="animate-pulse text-center text-teal-800">{tr("home.saving")}</p>
+                )}
+              </>
+            )}
+
+            {/* Tap fallback — always present, never required (plan.md §5) */}
+            <Card>
+              <label htmlFor="typed" className="text-sm font-semibold text-slate-700">
+                {tr("home.typeFallback")}
+              </label>
+              <div className="mt-2 flex gap-2">
+                <input
+                  id="typed"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  placeholder={tr("home.typePh")}
+                  className="min-h-[48px] flex-1 rounded-xl border border-slate-200 px-3"
+                />
+                <Button
+                  disabled={!typed.trim()}
+                  onClick={() => {
+                    if (!user) {
+                      needLogin("/");
+                      return;
+                    }
+                    setFinalText(typed.trim());
+                    void runParse(typed.trim());
+                  }}
+                >
+                  {tr("home.go")}
+                </Button>
+              </div>
+            </Card>
+          </>
+        )}
+      </div>
     </div>
   );
 }

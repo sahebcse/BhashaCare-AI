@@ -273,6 +273,7 @@ Sign-off:
 ### PHASE 6 — Mock login page + 6-language i18n + case assignment (post-MVP extension)
 
 Build:
+- Homepage (Sugam-style): hero + **4 benefit boxes** (Speak Symptoms → mic flow, My Prescriptions → last case audio, Doctor Queue, Mock Login → `/login`). Mock sign-in lives ONLY on `/login` — the header shows a login link, never user cards. Boxes route logged-out users to `/login?next=/`.
 - `/login`: role-grouped one-tap cards for 7 onboarded users (2 doctors, 2 helpers, 3 patients) + email lookup; `?next=` redirect; mirrors wedding login UX without passwords.
 - `lib/i18n.ts`: hardcoded 6-language dictionaries (en/hi/bn/mr/te/ta — offline, zero keys) + `LanguageProvider`/`LanguageSwitcher` (localStorage `bhasha-lang`) + clinical labels (17 symptoms, 6 follow-ups, 7 freq patterns, per-language Rx sentences). All UI chrome, symptom pills, follow-ups, Rx cards and TTS use the selected language.
 - `lib/parse-hinglish.ts`: emits `followUpKey` + `freqKey` (storage schema unchanged — keys re-derived client-side via `followUpKeyFor`); voice layer maps lang → BCP-47 (`hi-IN`…`ta-IN`).
