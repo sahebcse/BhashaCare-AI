@@ -8,6 +8,7 @@ describe("providers (plan.md §6 — keyless default, graceful degradation)", ()
       stt: "browser",
       llm: "local",
       sarvamConfigured: false,
+      wisprConfigured: false,
       llmConfigured: false,
     });
   });
@@ -20,6 +21,29 @@ describe("providers (plan.md §6 — keyless default, graceful degradation)", ()
 
   it("sarvam provider requested but key missing → falls back to browser", () => {
     expect(getProviderFlags({ STT_PROVIDER: "sarvam" }).stt).toBe("browser");
+  });
+
+  it("wispr needs BOTH endpoint and key; either missing → browser", () => {
+    expect(
+      getProviderFlags({ STT_PROVIDER: "wispr", WISPR_API_KEY: "k" }).stt
+    ).toBe("browser");
+    expect(
+      getProviderFlags({ STT_PROVIDER: "wispr", WISPR_API_URL: "https://x" }).stt
+    ).toBe("browser");
+    const both = getProviderFlags({
+      STT_PROVIDER: "wispr",
+      WISPR_API_KEY: "k",
+      WISPR_API_URL: "https://x",
+    });
+    expect(both.stt).toBe("wispr");
+    expect(both.wisprConfigured).toBe(true);
+  });
+
+  it("auto-upgrades to the only keyed provider; wispr wins ties", () => {
+    expect(
+      getProviderFlags({ WISPR_API_KEY: "k", WISPR_API_URL: "https://x" }).stt
+    ).toBe("wispr");
+    expect(getProviderFlags({ SARVAM_API_KEY: "k" }).stt).toBe("sarvam");
   });
 
   it("LLM key → key-backed, blank otherwise", () => {

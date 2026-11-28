@@ -11,6 +11,9 @@ export function KeyBadge({ flags }: { flags: ProviderFlags }) {
   if (offline) {
     return <Badge tone="good">{tr("case.offline")}</Badge>;
   }
+  if (flags.stt === "wispr") {
+    return <Badge tone="good">Wispr Flow · voice-to-text</Badge>;
+  }
   return (
     <Badge tone="neutral">
       stt:{flags.stt} · llm:{flags.llm}

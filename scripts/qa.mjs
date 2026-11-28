@@ -5,6 +5,7 @@
  * production-runner verification (documented environment fallback).
  */
 import { spawn, execSync } from "node:child_process";
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -76,11 +77,15 @@ try {
   check("qa temp DB seeded", false);
 }
 const PORT = "3999";
-const server = spawn("npm", ["run", "start", "--", "--port", PORT], {
+// Spawn `next start` DIRECTLY via node (not via `npm run start`): on Windows,
+// killing an npm wrapper leaves the grandchild server orphaned on its port,
+// and the next run then tests the stale server (seen live — ghost :3999).
+const require = createRequire(import.meta.url);
+const nextBin = require.resolve("next/dist/bin/next", { paths: [ROOT] });
+const server = spawn(process.execPath, [nextBin, "start", "--port", PORT], {
   cwd: ROOT,
   env: { ...process.env, SQLITE_PATH: tmpDb, PORT },
   stdio: "ignore",
-  shell: process.platform === "win32",
 });
 const base = `http://localhost:${PORT}`;
 async function waitFor(url, timeoutMs = 60000) {
@@ -126,13 +131,22 @@ if (up) {
       body: JSON.stringify({ transcript: "" }),
     });
     const badStatus = await fetch(`${base}/api/cases?status=bogus`);
+    // Wispr unconfigured on QA runners → 503 key-not-set, never 500
+    const noKeyForm = new FormData();
+    noKeyForm.append("audio", new Blob([new Uint8Array([1, 2, 3])], { type: "audio/webm" }), "a.webm");
+    const noKey = await fetch(`${base}/api/transcribe`, { method: "POST", body: noKeyForm });
+    const emptyAudio = new FormData();
+    emptyAudio.append("audio", new Blob([], { type: "audio/webm" }), "a.webm");
+    const badAudio = await fetch(`${base}/api/transcribe`, { method: "POST", body: emptyAudio });
     apiOk =
       parse.symptoms?.[0]?.key === "fever" &&
       rx.items?.[0]?.dose === "650mg" &&
       one.id === caseId &&
       patched.status === "done" &&
       bad.status === 400 &&
-      badStatus.status === 400;
+      badStatus.status === 400 &&
+      noKey.status === 503 &&
+      badAudio.status === 400;
   } catch (e) {
     console.log("   contract error:", String(e).slice(0, 200));
   }
@@ -147,7 +161,7 @@ for (const p of ["/", "/doctor", `/case/${caseId ?? "seed-case-1"}`]) {
     check(`GET ${p}`, false);
   }
 }
-server.kill();
+server.kill("SIGKILL"); // direct node child — no npm wrapper to orphan it
 await new Promise((r) => setTimeout(r, 2000));
 
 // ---- 2b. Docker ----

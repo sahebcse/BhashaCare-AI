@@ -12,7 +12,7 @@ import { SymptomCard } from "@/components/case/SymptomCard";
 import { useMockUser } from "@/components/layout/MockUserBar";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import {
-  startListening,
+  startListeningAuto as startListening,
   stopSpeaking,
   speak,
   type ListenHandlers,

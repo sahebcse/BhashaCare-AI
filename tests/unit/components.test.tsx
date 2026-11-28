@@ -32,16 +32,25 @@ describe("KeyBadge", () => {
   it("shows offline Hindi badge when keyless", () => {
     render(
       <KeyBadge
-        flags={{ stt: "browser", llm: "local", sarvamConfigured: false, llmConfigured: false }}
+        flags={{ stt: "browser", llm: "local", sarvamConfigured: false, wisprConfigured: false, llmConfigured: false }}
       />
     );
     expect(screen.getByText(/ऑफ़लाइन मोड/)).toBeTruthy();
   });
 
+  it("shows Wispr badge when wispr-backed", () => {
+    render(
+      <KeyBadge
+        flags={{ stt: "wispr", llm: "local", sarvamConfigured: false, wisprConfigured: true, llmConfigured: false }}
+      />
+    );
+    expect(screen.getByText(/Wispr Flow/)).toBeTruthy();
+  });
+
   it("shows provider names when keyed", () => {
     render(
       <KeyBadge
-        flags={{ stt: "sarvam", llm: "key-backed", sarvamConfigured: true, llmConfigured: true }}
+        flags={{ stt: "sarvam", llm: "key-backed", sarvamConfigured: true, wisprConfigured: false, llmConfigured: true }}
       />
     );
     expect(screen.getByText(/sarvam/)).toBeTruthy();

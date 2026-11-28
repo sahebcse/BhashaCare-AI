@@ -13,7 +13,7 @@ import { AssignBar } from "@/components/case/AssignBar";
 import { useMockUser } from "@/components/layout/MockUserBar";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { canAccessDoctor } from "@/lib/mock-users";
-import { startListening, stopSpeaking } from "@/lib/voice";
+import { startListeningAuto as startListening, stopSpeaking } from "@/lib/voice";
 import { toast } from "@/lib/toast";
 import { followUpText } from "@/lib/i18n";
 import { followUpKeyFor, type DoseItem } from "@/lib/parse-hinglish";

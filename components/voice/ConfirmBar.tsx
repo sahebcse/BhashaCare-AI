@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { startListening, stopSpeaking, detectConfirm } from "@/lib/voice";
+import { startListeningAuto as startListening, stopSpeaking, detectConfirm } from "@/lib/voice";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { Button } from "@/components/ui/Button";
 

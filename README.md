@@ -39,6 +39,27 @@ no network). Voice recognition + TTS use the matching `*-IN` voice.
 Key-gated upgrades (all optional): `STT_PROVIDER=sarvam` + `SARVAM_API_KEY`,
 `LLM_API_KEY`. Unset → offline mode with "key not set" badge. See `.env.example`.
 
+## Connect Wispr Flow (audio → text)
+
+The mic uses the free browser recognizer by default. To switch it to Wispr's
+Voice Interface API (100+ languages, filler-word cleanup):
+
+1. Copy the Voice Interface **REST endpoint** + **API key** from the hackathon's
+   Round 2 resources (or your Wispr dashboard).
+2. Add to `.env` (never commit it):
+   ```
+   STT_PROVIDER=wispr
+   WISPR_API_URL=<paste endpoint>
+   WISPR_API_KEY=<paste key>
+   ```
+3. Restart (`docker compose up --build` or `npm run dev`). The case page badge
+   flips from offline to **“Wispr Flow · voice-to-text”**, and the mic records
+   audio and transcribes server-side (your key never reaches the browser).
+
+Without both vars the app stays on the browser path — nothing breaks.
+Verify without a mic: `POST /api/transcribe` with an audio file → JSON
+`{transcript, confidence, provider:"wispr"}` (expect 503 until keys are set).
+
 ## Assign cases
 
 Doctors and helpers reassign work from the queue card or case page
@@ -63,5 +84,6 @@ all / mine / unassigned. Only doctors and helpers can be assignees
 | GET/PATCH | `/api/cases/[id]` | / `{status, assigneeId}` (assignee must be doctor/helper, null unassigns) |
 | GET | `/api/users` | mock roster (id, role, lang, email) |
 | POST | `/api/parse` | `{transcript, lang}` |
+| POST | `/api/transcribe` | multipart `{audio, lang?}` → `{transcript, confidence}` (503 without Wispr key) |
 | POST | `/api/prescribe` | `{caseId, transcript}` |
 | GET | `/api/flags` | — |
