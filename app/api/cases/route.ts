@@ -6,9 +6,13 @@ import { createCaseSchema } from "@/lib/validators";
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
+  // QA-04: unknown status values are a client bug — say so instead of dumping everything.
+  if (status !== null && status !== "queued" && status !== "new" && status !== "done") {
+    return NextResponse.json({ error: "invalid status filter" }, { status: 400 });
+  }
   const db = getDb();
   const rows =
-    status === "queued" || status === "new" || status === "done"
+    status !== null
       ? db
           .prepare(
             `SELECT c.*, m.name AS patientName FROM cases c

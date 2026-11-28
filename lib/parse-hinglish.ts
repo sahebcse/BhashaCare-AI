@@ -29,7 +29,7 @@ export interface DoseItem {
   needsConfirm: boolean;
 }
 
-const SYMPTOM_PATTERNS: { key: string; labelHi: string; labelEn: string; re: RegExp }[] = [
+const SYMPTOM_PATTERNS: { key: string; labelHi: string; labelEn: string; re: RegExp; negRe?: RegExp }[] = [
   { key: "fever", labelHi: "बुखार", labelEn: "Fever", re: /bukhar|bukhaar|fever|tap\b/ },
   { key: "cold", labelHi: "सर्दी", labelEn: "Cold", re: /sardi|zukam|nazla|cold/ },
   { key: "cough", labelHi: "खांसी", labelEn: "Cough", re: /khansi|khasi|cough/ },
@@ -42,7 +42,7 @@ const SYMPTOM_PATTERNS: { key: string; labelHi: string; labelEn: string; re: Reg
   { key: "vomit", labelHi: "उल्टी", labelEn: "Vomiting", re: /ulti|vomit|ultiyan/ },
   { key: "loose-motion", labelHi: "दस्त", labelEn: "Loose motion", re: /dast|loose\s*motion|diarrh/ },
   { key: "throat", labelHi: "गले में दर्द", labelEn: "Sore throat", re: /gal[ae]\s*(mein\s*)?dard|throat/ },
-  { key: "breathing", labelHi: "सांस की दिक्कत", labelEn: "Breathing difficulty", re: /saans|breath|sans\s*nahi/ },
+  { key: "breathing", labelHi: "सांस की दिक्कत", labelEn: "Breathing difficulty", re: /saans(\s+\w+){0,3}\s*nahi|saans|breath|sans\s*nahi/ },
   { key: "chest-pain", labelHi: "सीने में दर्द", labelEn: "Chest pain", re: /seen[ae]\s*(mein\s*)?dard|chest\s*pain|chhati\s*dard/ },
   { key: "unconscious", labelHi: "बेहोशी", labelEn: "Unconsciousness", re: /behosh|unconscious/ },
   { key: "bleeding", labelHi: "खून बहना", labelEn: "Bleeding", re: /khoon|bleeding|rakt/ },
@@ -63,10 +63,14 @@ function normalize(t: string): string {
 export function extractDurationDays(text: string): number | null {
   const t = normalize(text);
   if (/kal\s*raat\s*se|kal\s*se/.test(t)) return 1;
+  if (/\bkal\b/.test(t)) return 1;
+  if (/\byesterday\b/.test(t)) return 1;
   if (/hafte\s*bhar|ek\s*hafta|pichhle\s*hafte/.test(t)) return 7;
   if (/aaj\s*(subah\s*)?se/.test(t)) return 0;
   const digit = t.match(/(\d+)\s*din/);
   if (digit) return parseInt(digit[1], 10);
+  const dayEn = t.match(/(\d+)\s*days?/);
+  if (dayEn) return parseInt(dayEn[1], 10);
   for (const [word, n] of Object.entries(HINDI_NUMBERS)) {
     if (new RegExp(`\\b${word}\\s*din`).test(t)) return n;
   }
@@ -77,7 +81,26 @@ export function parseHinglish(transcript: string): ParseResult {
   const t = normalize(transcript);
   const symptoms: Symptom[] = [];
   for (const p of SYMPTOM_PATTERNS) {
-    if (p.re.test(t)) symptoms.push({ key: p.key, labelHi: p.labelHi, labelEn: p.labelEn });
+    // Non-global exec → first match index for the negation window check.
+    const m = new RegExp(p.re.source, "i").exec(t);
+    if (!m || m.index === undefined) continue;
+    // QA-02: negation guard — "bukhar nahi hai" / "koi khansi nahi" / "no fever"
+    // must not register as a present symptom. But a "nahi" INSIDE the match
+    // itself (e.g. "saans nahi aa rahi" = cannot breathe) is affirmative.
+    if (/\bnahi\b|\bnahin\b/.test(m[0])) {
+      symptoms.push({ key: p.key, labelHi: p.labelHi, labelEn: p.labelEn });
+      continue;
+    }
+    const before = t.slice(Math.max(0, m.index - 14), m.index);
+    // Only the SAME clause counts — stop at aur/comma so a later clause's
+    // "nahi" (e.g. "...dard aur saans nahi") can't negate this symptom.
+    const afterRaw = t.slice(m.index + m[0].length, m.index + m[0].length + 16);
+    const after = afterRaw.split(/\baur\b|,/)[0];
+    const negated =
+      /\bnahi\b|\bnahin\b/.test(after) ||
+      (/\bkoi\b/.test(before) && /\bnahi\b|\bnahin\b/.test(after)) ||
+      /\bno\s*$/.test(before);
+    if (!negated) symptoms.push({ key: p.key, labelHi: p.labelHi, labelEn: p.labelEn });
   }
   const redFlags = symptoms.filter((s) => RED_FLAGS.has(s.key));
   const durationDays = extractDurationDays(transcript);
@@ -141,8 +164,11 @@ export function parsePrescription(transcript: string): DoseItem[] {
     const daysMatch = t.match(/(\d+)\s*din/);
     const days = daysMatch ? parseInt(daysMatch[1], 10) : null;
     const rest = daysMatch ? t.replace(daysMatch[0], " ") : t;
+    // QA-01: tablet-count vs dose — "1 goli" / "2 tablet" is a COUNT, never milligrams.
+    const isCount = /(\d+)\s*(goli|goliyan|tablet|tablets|cap|sule)\b/.test(t);
     const doseMatch = rest.match(/(\d+)\s*(mg)?/);
-    const dose = doseMatch ? `${doseMatch[1]}mg` : null;
+    let dose = doseMatch ? `${doseMatch[1]}mg` : null;
+    if (isCount && !/\bmg\b/.test(t)) dose = null;
     let freqHi = "डॉक्टर के बताए अनुसार";
     let freqEn: string | undefined;
     for (const f of FREQ_PATTERNS) {

@@ -59,6 +59,15 @@ try {
   check("production build clean", false);
 }
 const tmpDb = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "bhasha-qa-")), "qa.db");
+// QA-06b: refuse to test the wrong server — a stale process on PORT would
+// answer health checks and poison every contract assertion (seen live).
+try {
+  const probe = await fetch(`http://localhost:${PORT}/api/health`);
+  if (probe.ok) {
+    console.log(`FAIL  port ${PORT} already serves — kill the stale server first`);
+    process.exit(1);
+  }
+} catch { /* free — proceed */ }
 // Seed the temp DB BEFORE boot so patient/seed rows exist for the contract checks.
 try {
   execSync("npm run db:seed", { cwd: ROOT, env: { ...process.env, SQLITE_PATH: tmpDb }, stdio: "ignore" });
@@ -116,12 +125,14 @@ if (up) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ transcript: "" }),
     });
+    const badStatus = await fetch(`${base}/api/cases?status=bogus`);
     apiOk =
       parse.symptoms?.[0]?.key === "fever" &&
       rx.items?.[0]?.dose === "650mg" &&
       one.id === caseId &&
       patched.status === "done" &&
-      bad.status === 400;
+      bad.status === 400 &&
+      badStatus.status === 400;
   } catch (e) {
     console.log("   contract error:", String(e).slice(0, 200));
   }

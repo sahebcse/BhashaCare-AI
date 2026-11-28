@@ -79,7 +79,58 @@ describe("parseHinglish — symptoms (plan.md §7-Phase 1, ≥14 cases)", () => 
   });
 });
 
-describe("parsePrescription — doctor dictation", () => {
+describe("QA-02 negation guard — denied symptoms must not register", () => {
+  it("bukhar nahi hai → no symptoms", () => {
+    const r = parseHinglish("mujhe bukhar nahi hai");
+    expect(r.symptoms).toEqual([]);
+    expect(r.severity).toBe("LOW");
+  });
+
+  it("mixed: bukhar nahi, bas khansi → only cough", () => {
+    const r = parseHinglish("bukhar nahi hai, bas khansi hai");
+    expect(r.symptoms.map((s) => s.key)).toEqual(["cough"]);
+  });
+
+  it("koi khansi nahi → no cough", () => {
+    const r = parseHinglish("koi khansi nahi hai");
+    expect(r.symptoms.map((s) => s.key)).not.toContain("cough");
+  });
+
+  it("no fever (English) → no fever", () => {
+    expect(parseHinglish("no fever, only cough").symptoms.map((s) => s.key)).toEqual(["cough"]);
+  });
+});
+
+describe("QA-03 English + bare durations", () => {
+  it("3 days → 3", () => {
+    expect(parseHinglish("I have fever since 3 days").durationDays).toBe(3);
+  });
+
+  it("since yesterday → 1", () => {
+    expect(parseHinglish("fever since yesterday").durationDays).toBe(1);
+  });
+
+  it("bare kal → 1", () => {
+    expect(parseHinglish("kal bukhar tha").durationDays).toBe(1);
+  });
+});
+
+describe("QA-01 dose vs tablet-count", () => {
+  it("1 goli subah shaam → dose null + needsConfirm (never 1mg)", () => {
+    const [item] = parsePrescription("1 goli subah shaam");
+    expect(item.dose).toBeNull();
+    expect(item.needsConfirm).toBe(true);
+  });
+
+  it("bare 650 with goli count and no mg → flagged, not assumed", () => {
+    const [item] = parsePrescription("Paracetamol 650 1 goli subah shaam 3 din");
+    expect(item.dose).toBeNull();
+    expect(item.needsConfirm).toBe(true);
+    expect(item.days).toBe(3);
+  });
+});
+
+describe("parsePrescription — doctor dictation (original suite)", () => {
   it("structures Paracetamol 650 subah-shaam 3 din, no confirm flag", () => {
     const [item] = parsePrescription("Paracetamol 650 subah shaam 3 din");
     expect(item.name).toMatch(/paracetamol/i);
