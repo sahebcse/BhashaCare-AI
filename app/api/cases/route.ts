@@ -1,0 +1,70 @@
+import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
+import { getDb } from "@/lib/db";
+import { createCaseSchema } from "@/lib/validators";
+
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const status = searchParams.get("status");
+  const db = getDb();
+  const rows =
+    status === "queued" || status === "new" || status === "done"
+      ? db
+          .prepare(
+            `SELECT c.*, m.name AS patientName FROM cases c
+             JOIN mock_users m ON m.id = c.patientId
+             WHERE c.status = ? ORDER BY c.createdAt DESC`
+          )
+          .all(status)
+      : db
+          .prepare(
+            `SELECT c.*, m.name AS patientName FROM cases c
+             JOIN mock_users m ON m.id = c.patientId
+             ORDER BY c.createdAt DESC`
+          )
+          .all();
+  return NextResponse.json(
+    (rows as Record<string, unknown>[]).map((r) => ({
+      ...r,
+      symptoms: JSON.parse((r.symptoms as string) || "[]"),
+    }))
+  );
+}
+
+/** Voice-confirmed creation only — UI must confirm before calling (plan.md §3). */
+export async function POST(req: Request) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "invalid JSON" }, { status: 400 });
+  }
+  const parsed = createCaseSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "invalid case payload" }, { status: 400 });
+  }
+  const d = parsed.data;
+  const db = getDb();
+  const patient = db
+    .prepare("SELECT id FROM mock_users WHERE id = ?")
+    .get(d.patientId);
+  if (!patient) {
+    return NextResponse.json({ error: "unknown patient" }, { status: 400 });
+  }
+  const id = `case-${randomUUID().slice(0, 8)}`;
+  db.prepare(
+    `INSERT INTO cases (id, patientId, lang, transcript, symptoms, durationDays, severity, followUpQ, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued')`
+  ).run(
+    id,
+    d.patientId,
+    d.lang,
+    d.transcript,
+    JSON.stringify(d.symptoms),
+    d.durationDays ?? null,
+    d.severity,
+    d.followUpQ ?? null
+  );
+  const row = db.prepare("SELECT * FROM cases WHERE id = ?").get(id);
+  return NextResponse.json({ ...(row as object), symptoms: d.symptoms }, { status: 201 });
+}

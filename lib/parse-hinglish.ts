@@ -1,0 +1,163 @@
+/**
+ * Local Hinglish symptom + prescription parser (plan.md §6).
+ * Pure functions, zero deps — works fully offline. LLM path (if ever keyed)
+ * only enriches; this is always the fallback and the default.
+ */
+
+export interface Symptom {
+  key: string;
+  labelHi: string;
+  labelEn: string;
+}
+
+export type Severity = "LOW" | "MEDIUM" | "HIGH";
+
+export interface ParseResult {
+  symptoms: Symptom[];
+  durationDays: number | null;
+  severity: Severity;
+  followUpQ: string;
+  redFlags: Symptom[];
+}
+
+export interface DoseItem {
+  name: string;
+  dose: string | null;
+  freqHi: string;
+  freqEn?: string;
+  days: number | null;
+  needsConfirm: boolean;
+}
+
+const SYMPTOM_PATTERNS: { key: string; labelHi: string; labelEn: string; re: RegExp }[] = [
+  { key: "fever", labelHi: "बुखार", labelEn: "Fever", re: /bukhar|bukhaar|fever|tap\b/ },
+  { key: "cold", labelHi: "सर्दी", labelEn: "Cold", re: /sardi|zukam|nazla|cold/ },
+  { key: "cough", labelHi: "खांसी", labelEn: "Cough", re: /khansi|khasi|cough/ },
+  { key: "headache", labelHi: "सिर दर्द", labelEn: "Headache", re: /sar(\s+\w+){0,2}\s*dard|sir\s*dard|headache|matha\s*dard/ },
+  { key: "bodyache", labelHi: "बदन दर्द", labelEn: "Body ache", re: /badan\s*dard|ang\s*dard|body\s*ache|jism\s*dard/ },
+  { key: "stomach", labelHi: "पेट दर्द", labelEn: "Stomach pain", re: /pet\s*dard|stomach|pet\s*mein\s*dard/ },
+  { key: "dizziness", labelHi: "चक्कर", labelEn: "Dizziness", re: /chakkar|dizziness/ },
+  { key: "bp", labelHi: "बीपी", labelEn: "Blood pressure", re: /\bbp\b|blood\s*pressure/ },
+  { key: "sugar", labelHi: "शुगर", labelEn: "Sugar/Diabetes", re: /sugar|diabetes|madhumeh/ },
+  { key: "vomit", labelHi: "उल्टी", labelEn: "Vomiting", re: /ulti|vomit|ultiyan/ },
+  { key: "loose-motion", labelHi: "दस्त", labelEn: "Loose motion", re: /dast|loose\s*motion|diarrh/ },
+  { key: "throat", labelHi: "गले में दर्द", labelEn: "Sore throat", re: /gal[ae]\s*(mein\s*)?dard|throat/ },
+  { key: "breathing", labelHi: "सांस की दिक्कत", labelEn: "Breathing difficulty", re: /saans|breath|sans\s*nahi/ },
+  { key: "chest-pain", labelHi: "सीने में दर्द", labelEn: "Chest pain", re: /seen[ae]\s*(mein\s*)?dard|chest\s*pain|chhati\s*dard/ },
+  { key: "unconscious", labelHi: "बेहोशी", labelEn: "Unconsciousness", re: /behosh|unconscious/ },
+  { key: "bleeding", labelHi: "खून बहना", labelEn: "Bleeding", re: /khoon|bleeding|rakt/ },
+  { key: "accident", labelHi: "दुर्घटना", labelEn: "Accident", re: /accident|hadsa|durghatna/ },
+];
+
+const RED_FLAGS = new Set(["breathing", "chest-pain", "unconscious", "bleeding", "accident"]);
+
+const HINDI_NUMBERS: Record<string, number> = {
+  ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, paanchh: 5,
+  cheh: 6, chhah: 6, saat: 7, sath: 7, aath: 8, nau: 9, das: 10,
+};
+
+function normalize(t: string): string {
+  return t.toLowerCase().replace(/[।.,!?;:()"]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function extractDurationDays(text: string): number | null {
+  const t = normalize(text);
+  if (/kal\s*raat\s*se|kal\s*se/.test(t)) return 1;
+  if (/hafte\s*bhar|ek\s*hafta|pichhle\s*hafte/.test(t)) return 7;
+  if (/aaj\s*(subah\s*)?se/.test(t)) return 0;
+  const digit = t.match(/(\d+)\s*din/);
+  if (digit) return parseInt(digit[1], 10);
+  for (const [word, n] of Object.entries(HINDI_NUMBERS)) {
+    if (new RegExp(`\\b${word}\\s*din`).test(t)) return n;
+  }
+  return null;
+}
+
+export function parseHinglish(transcript: string): ParseResult {
+  const t = normalize(transcript);
+  const symptoms: Symptom[] = [];
+  for (const p of SYMPTOM_PATTERNS) {
+    if (p.re.test(t)) symptoms.push({ key: p.key, labelHi: p.labelHi, labelEn: p.labelEn });
+  }
+  const redFlags = symptoms.filter((s) => RED_FLAGS.has(s.key));
+  const durationDays = extractDurationDays(transcript);
+  const keys = new Set(symptoms.map((s) => s.key));
+
+  let severity: Severity = "LOW";
+  if (redFlags.length > 0) severity = "HIGH";
+  else if (
+    (keys.has("fever") && (keys.has("headache") || keys.has("bodyache"))) ||
+    (durationDays !== null && durationDays > 3) ||
+    symptoms.length >= 3
+  )
+    severity = "MEDIUM";
+
+  let followUpQ: string;
+  if (redFlags.length > 0) followUpQ = "क्या मरीज़ होश में है? क्या कोई साथ में है?";
+  else if (keys.has("fever") && !keys.has("cough")) followUpQ = "क्या आपको खांसी या सांस लेने में कोई दिक्कत है?";
+  else if (keys.has("cough") && !keys.has("fever")) followUpQ = "क्या बुखार भी है?";
+  else if (symptoms.length === 0) followUpQ = "कृपया अपनी तकलीफ एक बार फिर बताइए — जैसे बुखार, खांसी, दर्द?";
+  else followUpQ = "क्या और कोई तकलीफ है?";
+
+  return { symptoms, durationDays, severity, followUpQ, redFlags };
+}
+
+const KNOWN_MEDS = [
+  "paracetamol", "dolo", "cetirizine", "cetzine", "azithromycin", "azee",
+  "amoxicillin", "ibuprofen", "brufen", "omeprazole", "omez", "metformin",
+  "glycomet", "aspirin", "disprin", "ORS", "ors", "vitamin",
+];
+
+const FREQ_PATTERNS: { re: RegExp; hi: string; en: string }[] = [
+  { re: /subah[\s-]*shaam|morning[\s-]*evening/, hi: "सुबह-शाम खाने के बाद", en: "Morning and evening after food" },
+  { re: /din\s*mein\s*teen\s*baar|three\s*times|teen\s*baar/, hi: "दिन में तीन बार खाने के बाद", en: "Three times a day after food" },
+  { re: /raat\s*ko|night|soote\s*samay/, hi: "रात को सोते समय", en: "At night before sleep" },
+  { re: /subah|morning/, hi: "सुबह खाने के बाद", en: "In the morning after food" },
+  { re: /shaam|evening/, hi: "शाम को खाने के बाद", en: "In the evening after food" },
+  { re: /khane\s*ke\s*baad|after\s*food|after\s*meal/, hi: "खाने के बाद", en: "After food" },
+];
+
+/** Doctor-side: dictated prescription → structured items. Never invents dose/days. */
+export function parsePrescription(transcript: string): DoseItem[] {
+  const chunks = transcript
+    .split(/aur|,/i)
+    .map((c) => c.trim())
+    .filter(Boolean);
+  return chunks.map((chunk) => {
+    const t = normalize(chunk);
+    // Days first ("3 din"), then dose from the remainder — spoken dose often
+    // has no unit ("Paracetamol 650"), so a bare number counts as mg.
+    const daysMatch = t.match(/(\d+)\s*din/);
+    const days = daysMatch ? parseInt(daysMatch[1], 10) : null;
+    const rest = daysMatch ? t.replace(daysMatch[0], " ") : t;
+    const doseMatch = rest.match(/(\d+)\s*(mg)?/);
+    const dose = doseMatch ? `${doseMatch[1]}mg` : null;
+    let freqHi = "डॉक्टर के बताए अनुसार";
+    let freqEn: string | undefined;
+    for (const f of FREQ_PATTERNS) {
+      if (f.re.test(t)) {
+        freqHi = f.hi;
+        freqEn = f.en;
+        break;
+      }
+    }
+    let name = "दवा";
+    const known = KNOWN_MEDS.find((m) => t.includes(m));
+    if (known) {
+      name = chunk.slice(0, t.indexOf(known) + known.length).trim() || known;
+      name = name.charAt(0).toUpperCase() + name.slice(1);
+    } else {
+      const words = chunk.split(/\s+/).filter((w) => !/^\d/.test(w));
+      name = words.slice(0, 2).join(" ") || "दवा";
+    }
+    const needsConfirm = dose === null || days === null;
+    return {
+      name,
+      dose,
+      freqHi,
+      freqEn,
+      days,
+      needsConfirm,
+    };
+  });
+}
