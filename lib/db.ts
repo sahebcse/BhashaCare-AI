@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS cases (
   severity TEXT NOT NULL DEFAULT 'LOW' CHECK (severity IN ('LOW','MEDIUM','HIGH')),
   followUpQ TEXT,
   status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','queued','done')),
+  assigneeId TEXT REFERENCES mock_users(id),
   createdAt TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS prescriptions (
@@ -51,6 +52,18 @@ export function getDb(): DatabaseSync {
   db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL;");
   db.exec(SCHEMA);
+  // Phase 6: case assignment — ALTER migrates DBs created before the column existed
+  // (fresh DBs already get it from SCHEMA above).
+  try {
+    const cols = db
+      .prepare("PRAGMA table_info(cases)")
+      .all() as { name: string }[];
+    if (!cols.some((c) => c.name === "assigneeId")) {
+      db.exec("ALTER TABLE cases ADD COLUMN assigneeId TEXT REFERENCES mock_users(id)");
+    }
+  } catch {
+    /* PRAGMA unavailable — column comes from SCHEMA on fresh DBs */
+  }
   ensureSeed(db);
   return db;
 }
@@ -91,8 +104,12 @@ export function ensureSeed(target?: DatabaseSync): { users: number; cases: numbe
 
 const SEED_USERS = [
   { id: "u-meena", name: "Meena Devi", nameHi: "मीना देवी", role: "PATIENT", lang: "hi", email: "patient@demo.in" },
+  { id: "u-ramesh", name: "Ramesh Yadav", nameHi: "रमेश यादव", role: "PATIENT", lang: "hi", email: "ramesh@demo.in" },
+  { id: "u-lakshmi", name: "Lakshmi Devi", nameHi: "லட்சுமி தேவி", role: "PATIENT", lang: "ta", email: "lakshmi@demo.in" },
   { id: "u-sharma", name: "Dr. Sharma", nameHi: "डॉ. शर्मा", role: "DOCTOR", lang: "hi", email: "doctor@demo.in" },
+  { id: "u-verma", name: "Dr. Verma", nameHi: "Dr. Verma", role: "DOCTOR", lang: "en", email: "verma@demo.in" },
   { id: "u-asha", name: "ASHA Worker", nameHi: "आशा कार्यकर्ता", role: "HELPER", lang: "hi", email: "asha@demo.in" },
+  { id: "u-ravi", name: "Ravi Kumar", nameHi: "রবি কুমার", role: "HELPER", lang: "bn", email: "ravi@demo.in" },
 ];
 
 const SEED_CASES = [

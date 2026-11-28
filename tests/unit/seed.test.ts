@@ -15,13 +15,13 @@ describe("seed idempotency (plan.md §7-Phase 0)", () => {  beforeEach(() => {
 
   it("running seed twice keeps counts stable", () => {
     const first = seedDemo();
-    expect(first.users).toBe(3);
+    expect(first.users).toBe(7);
     expect(first.cases).toBe(3);
     expect(first.rxs).toBe(2);
 
     const second = seedDemo();
     expect(second).toEqual(first);
-    expect(count("mock_users")).toBe(3);
+    expect(count("mock_users")).toBe(7);
     expect(count("cases")).toBe(3);
     expect(count("prescriptions")).toBe(2);
     closeDb();
@@ -37,7 +37,7 @@ describe("boot auto-seed (fresh Docker volumes must just work)", () => {
     );
     const { getDb } = await import("@/lib/db");
     getDb(); // boot path — no explicit seed call
-    expect(count("mock_users")).toBe(3);
+    expect(count("mock_users")).toBe(7);
     expect(count("cases")).toBe(3);
     expect(count("prescriptions")).toBe(2);
     closeDb();

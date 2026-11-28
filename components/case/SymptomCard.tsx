@@ -1,11 +1,11 @@
+"use client";
+
 import { Badge } from "@/components/ui/Badge";
+import { symptomLabel } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n/LanguageContext";
 import type { Severity } from "@/lib/parse-hinglish";
 
-const TONE: Record<Severity, "good" | "warn" | "bad"> = {
-  LOW: "good",
-  MEDIUM: "warn",
-  HIGH: "bad",
-};
+const TONE = { LOW: "good", MEDIUM: "warn", HIGH: "bad" } as const;
 
 export function SymptomCard({
   symptoms,
@@ -18,15 +18,18 @@ export function SymptomCard({
   durationDays: number | null;
   followUpQ: string;
 }) {
+  const { tr, lang } = useI18n();
   return (
-    <div className="rounded-2xl border border-teal-100 bg-white p-4">
+    <div className="rounded-2xl border border-teal-100 bg-white p-4" lang={lang}>
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={TONE[severity]}>
-          {severity === "HIGH" ? "गंभीर · urgent" : severity === "MEDIUM" ? "मध्यम" : "हल्का"}
+          {tr(`sev.${severity}`)}
         </Badge>
         {durationDays !== null && (
-          <span className="text-sm text-slate-600" lang="hi">
-            {durationDays === 0 ? "आज से" : `${durationDays} दिन से`}
+          <span className="text-sm text-slate-600">
+            {durationDays === 0
+              ? tr("sym.today")
+              : `${durationDays} ${tr("sym.sinceDays")}`}
           </span>
         )}
       </div>
@@ -35,18 +38,16 @@ export function SymptomCard({
           <span
             key={s.key}
             className="rounded-full bg-teal-50 px-3 py-1.5 text-sm font-semibold text-teal-900"
-            lang="hi"
           >
-            {s.labelHi} <span className="font-normal text-teal-700">· {s.labelEn}</span>
+            {symptomLabel(s.key, lang, s.labelHi)}{" "}
+            <span className="font-normal text-teal-700">· {s.labelEn}</span>
           </span>
         ))}
         {symptoms.length === 0 && (
-          <span className="text-sm text-slate-500" lang="hi">
-            कोई लक्षण नहीं पहचाना — फिर से बोलें
-          </span>
+          <span className="text-sm text-slate-500">{tr("sym.none")}</span>
         )}
       </div>
-      <p className="mt-3 border-t border-teal-50 pt-2 text-base text-slate-800" lang="hi">
+      <p className="mt-3 border-t border-teal-50 pt-2 text-base text-slate-800">
         🗣 {followUpQ}
       </p>
     </div>

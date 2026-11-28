@@ -14,8 +14,10 @@ export async function GET(
   const db = getDb();
   const row = db
     .prepare(
-      `SELECT c.*, m.name AS patientName FROM cases c
-       JOIN mock_users m ON m.id = c.patientId WHERE c.id = ?`
+      `SELECT c.*, m.name AS patientName, a.name AS assigneeName FROM cases c
+       JOIN mock_users m ON m.id = c.patientId
+       LEFT JOIN mock_users a ON a.id = c.assigneeId
+       WHERE c.id = ?`
     )
     .get(id) as Record<string, unknown> | undefined;
   if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
@@ -43,15 +45,35 @@ export async function PATCH(
   }
   const parsed = updateCaseSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "invalid status" }, { status: 400 });
+    return NextResponse.json({ error: "invalid update" }, { status: 400 });
   }
   const db = getDb();
   const exists = db.prepare("SELECT id FROM cases WHERE id = ?").get(id);
   if (!exists) return NextResponse.json({ error: "not found" }, { status: 404 });
-  db.prepare("UPDATE cases SET status = ? WHERE id = ?").run(
-    parsed.data.status,
-    id
-  );
-  const row = db.prepare("SELECT * FROM cases WHERE id = ?").get(id);
+
+  const { status, assigneeId } = parsed.data;
+  // Phase 6: assignees must be real doctors/helpers; null unassigns.
+  if (assigneeId !== undefined) {
+    if (assigneeId !== null) {
+      const who = db.prepare("SELECT role FROM mock_users WHERE id = ?").get(assigneeId) as
+        | { role: string }
+        | undefined;
+      if (!who || (who.role !== "DOCTOR" && who.role !== "HELPER")) {
+        return NextResponse.json({ error: "assignee must be a doctor or helper" }, { status: 400 });
+      }
+    }
+    db.prepare("UPDATE cases SET assigneeId = ? WHERE id = ?").run(assigneeId, id);
+  }
+  if (status !== undefined) {
+    db.prepare("UPDATE cases SET status = ? WHERE id = ?").run(status, id);
+  }
+  const row = db
+    .prepare(
+      `SELECT c.*, m.name AS patientName, a.name AS assigneeName FROM cases c
+       JOIN mock_users m ON m.id = c.patientId
+       LEFT JOIN mock_users a ON a.id = c.assigneeId
+       WHERE c.id = ?`
+    )
+    .get(id);
   return NextResponse.json(withSymptoms(row as Record<string, unknown>));
 }

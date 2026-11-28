@@ -15,15 +15,17 @@ export async function GET(req: Request) {
     status !== null
       ? db
           .prepare(
-            `SELECT c.*, m.name AS patientName FROM cases c
+            `SELECT c.*, m.name AS patientName, a.name AS assigneeName FROM cases c
              JOIN mock_users m ON m.id = c.patientId
+             LEFT JOIN mock_users a ON a.id = c.assigneeId
              WHERE c.status = ? ORDER BY c.createdAt DESC`
           )
           .all(status)
       : db
           .prepare(
-            `SELECT c.*, m.name AS patientName FROM cases c
+            `SELECT c.*, m.name AS patientName, a.name AS assigneeName FROM cases c
              JOIN mock_users m ON m.id = c.patientId
+             LEFT JOIN mock_users a ON a.id = c.assigneeId
              ORDER BY c.createdAt DESC`
           )
           .all();

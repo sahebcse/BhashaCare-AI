@@ -26,12 +26,16 @@ export const createCaseSchema = z.object({
 });
 
 export const updateCaseSchema = z.object({
-  status: caseStatusSchema,
+  status: caseStatusSchema.optional(),
+  assigneeId: z.string().min(1).nullable().optional(),
+}).refine((d) => d.status !== undefined || d.assigneeId !== undefined, {
+  message: "nothing to update",
 });
 
 export const prescribeItemSchema = z.object({
   name: z.string().min(1),
   dose: z.string().nullable().default(null),
+  freqKey: z.string().default("as-directed"),
   freqHi: z.string().min(1),
   freqEn: z.string().optional(),
   days: z.number().int().positive().nullable().default(null),

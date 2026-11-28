@@ -4,6 +4,8 @@
  * only enriches; this is always the fallback and the default.
  */
 
+import { FOLLOWUPS, type FollowUpKey, type FreqKey } from "./i18n";
+
 export interface Symptom {
   key: string;
   labelHi: string;
@@ -17,12 +19,14 @@ export interface ParseResult {
   durationDays: number | null;
   severity: Severity;
   followUpQ: string;
+  followUpKey: FollowUpKey;
   redFlags: Symptom[];
 }
 
 export interface DoseItem {
   name: string;
   dose: string | null;
+  freqKey: string;
   freqHi: string;
   freqEn?: string;
   days: number | null;
@@ -77,6 +81,15 @@ export function extractDurationDays(text: string): number | null {
   return null;
 }
 
+export function followUpKeyFor(symptomKeys: string[], severity: Severity): FollowUpKey {
+  const keys = new Set(symptomKeys);
+  if (severity === "HIGH" || [...keys].some((k) => RED_FLAGS.has(k))) return "urgent";
+  if (keys.has("fever") && !keys.has("cough")) return "ask-cough";
+  if (keys.has("cough") && !keys.has("fever")) return "ask-fever";
+  if (symptomKeys.length === 0) return "reprompt";
+  return "ask-more";
+}
+
 export function parseHinglish(transcript: string): ParseResult {
   const t = normalize(transcript);
   const symptoms: Symptom[] = [];
@@ -115,14 +128,13 @@ export function parseHinglish(transcript: string): ParseResult {
   )
     severity = "MEDIUM";
 
-  let followUpQ: string;
-  if (redFlags.length > 0) followUpQ = "क्या मरीज़ होश में है? क्या कोई साथ में है?";
-  else if (keys.has("fever") && !keys.has("cough")) followUpQ = "क्या आपको खांसी या सांस लेने में कोई दिक्कत है?";
-  else if (keys.has("cough") && !keys.has("fever")) followUpQ = "क्या बुखार भी है?";
-  else if (symptoms.length === 0) followUpQ = "कृपया अपनी तकलीफ एक बार फिर बताइए — जैसे बुखार, खांसी, दर्द?";
-  else followUpQ = "क्या और कोई तकलीफ है?";
+  const followUpKey = followUpKeyFor(
+    symptoms.map((s) => s.key),
+    severity
+  );
+  const followUpQ = FOLLOWUPS[followUpKey].hi;
 
-  return { symptoms, durationDays, severity, followUpQ, redFlags };
+  return { symptoms, durationDays, severity, followUpQ, followUpKey, redFlags };
 }
 
 const KNOWN_MEDS = [
@@ -131,13 +143,13 @@ const KNOWN_MEDS = [
   "glycomet", "aspirin", "disprin", "ORS", "ors", "vitamin",
 ];
 
-const FREQ_PATTERNS: { re: RegExp; hi: string; en: string }[] = [
-  { re: /subah[\s-]*shaam|morning[\s-]*evening/, hi: "सुबह-शाम खाने के बाद", en: "Morning and evening after food" },
-  { re: /din\s*mein\s*teen\s*baar|three\s*times|teen\s*baar/, hi: "दिन में तीन बार खाने के बाद", en: "Three times a day after food" },
-  { re: /raat\s*ko|night|soote\s*samay/, hi: "रात को सोते समय", en: "At night before sleep" },
-  { re: /subah|morning/, hi: "सुबह खाने के बाद", en: "In the morning after food" },
-  { re: /shaam|evening/, hi: "शाम को खाने के बाद", en: "In the evening after food" },
-  { re: /khane\s*ke\s*baad|after\s*food|after\s*meal/, hi: "खाने के बाद", en: "After food" },
+const FREQ_PATTERNS: { re: RegExp; key: FreqKey; hi: string; en: string }[] = [
+  { re: /subah[\s-]*shaam|morning[\s-]*evening/, key: "morning-evening", hi: "सुबह-शाम खाने के बाद", en: "Morning and evening after food" },
+  { re: /din\s*mein\s*teen\s*baar|three\s*times|teen\s*baar/, key: "thrice", hi: "दिन में तीन बार खाने के बाद", en: "Three times a day after food" },
+  { re: /raat\s*ko|night|soote\s*samay/, key: "night", hi: "रात को सोते समय", en: "At night before sleep" },
+  { re: /subah|morning/, key: "morning", hi: "सुबह खाने के बाद", en: "In the morning after food" },
+  { re: /shaam|evening/, key: "evening", hi: "शाम को खाने के बाद", en: "In the evening after food" },
+  { re: /khane\s*ke\s*baad|after\s*food|after\s*meal/, key: "after-food", hi: "खाने के बाद", en: "After food" },
 ];
 
 /** Hindi playback sentence from structured items (Phase 3 Listen reuses this). */
@@ -169,10 +181,12 @@ export function parsePrescription(transcript: string): DoseItem[] {
     const doseMatch = rest.match(/(\d+)\s*(mg)?/);
     let dose = doseMatch ? `${doseMatch[1]}mg` : null;
     if (isCount && !/\bmg\b/.test(t)) dose = null;
+    let freqKey: FreqKey = "as-directed";
     let freqHi = "डॉक्टर के बताए अनुसार";
     let freqEn: string | undefined;
     for (const f of FREQ_PATTERNS) {
       if (f.re.test(t)) {
+        freqKey = f.key;
         freqHi = f.hi;
         freqEn = f.en;
         break;
@@ -191,6 +205,7 @@ export function parsePrescription(transcript: string): DoseItem[] {
     return {
       name,
       dose,
+      freqKey,
       freqHi,
       freqEn,
       days,

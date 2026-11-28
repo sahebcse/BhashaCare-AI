@@ -1,6 +1,9 @@
+import { speechLang } from "./i18n";
+
 /**
  * Browser voice wrappers (plan.md §6). Client-only — every export guards
  * `typeof window`. Keyless by design: Web Speech API, hi-IN default.
+ * Language codes (hi/en/bn/mr/te/ta) map to BCP-47 voices automatically.
  */
 
 // Minimal Web Speech API ambient types (TS DOM lib omits them).
@@ -66,7 +69,7 @@ export function startListening(h: ListenHandlers): () => void {
     return () => {};
   }
   const rec = new Ctor();
-  rec.lang = h.lang === "en" ? "en-IN" : "hi-IN";
+  rec.lang = speechLang(h.lang ?? "hi");
   rec.continuous = false;
   rec.interimResults = true;
   const silenceMs = h.silenceMs ?? 1500;
@@ -130,11 +133,12 @@ export function speak(text: string, lang: string = "hi", rate: number = 0.95): v
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang === "en" ? "en-IN" : "hi-IN";
+  u.lang = speechLang(lang);
   u.rate = rate;
   const voices = window.speechSynthesis.getVoices();
-  const hi = voices.find((v) => v.lang.startsWith("hi"));
-  if (hi && lang !== "en") u.voice = hi;
+  const base = speechLang(lang).split("-")[0];
+  const match = voices.find((v) => v.lang.toLowerCase().startsWith(base));
+  if (match) u.voice = match;
   window.speechSynthesis.speak(u);
 }
 

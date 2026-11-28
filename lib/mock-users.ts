@@ -1,5 +1,5 @@
 export type UserRole = "PATIENT" | "DOCTOR" | "HELPER";
-export type UserLang = "hi" | "en";
+export type UserLang = "hi" | "en" | "bn" | "mr" | "te" | "ta";
 
 export interface MockUser {
   id: string;
@@ -29,6 +29,14 @@ export const MOCK_USERS: MockUser[] = [
     email: "doctor@demo.in",
   },
   {
+    id: "u-verma",
+    name: "Dr. Verma",
+    nameHi: "Dr. Verma",
+    role: "DOCTOR",
+    lang: "en",
+    email: "verma@demo.in",
+  },
+  {
     id: "u-asha",
     name: "ASHA Worker",
     nameHi: "आशा कार्यकर्ता",
@@ -36,12 +44,41 @@ export const MOCK_USERS: MockUser[] = [
     lang: "hi",
     email: "asha@demo.in",
   },
+  {
+    id: "u-ravi",
+    name: "Ravi Kumar",
+    nameHi: "রবি কুমার",
+    role: "HELPER",
+    lang: "bn",
+    email: "ravi@demo.in",
+  },
+  {
+    id: "u-ramesh",
+    name: "Ramesh Yadav",
+    nameHi: "रमेश यादव",
+    role: "PATIENT",
+    lang: "hi",
+    email: "ramesh@demo.in",
+  },
+  {
+    id: "u-lakshmi",
+    name: "Lakshmi Devi",
+    nameHi: "லட்சுமி தேவி",
+    role: "PATIENT",
+    lang: "ta",
+    email: "lakshmi@demo.in",
+  },
 ];
 
 export const MOCK_USER_STORAGE_KEY = "bhasha-user";
 
 export function getMockUserById(id: string): MockUser | undefined {
   return MOCK_USERS.find((u) => u.id === id);
+}
+
+export function getMockUserByEmail(email: string): MockUser | undefined {
+  const e = email.trim().toLowerCase();
+  return MOCK_USERS.find((u) => u.email.toLowerCase() === e);
 }
 
 export function canAccessDoctor(user: MockUser | null | undefined): boolean {

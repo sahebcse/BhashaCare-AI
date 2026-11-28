@@ -1,15 +1,15 @@
+"use client";
+
 import { Badge } from "@/components/ui/Badge";
+import { useI18n } from "@/components/i18n/LanguageContext";
 import type { ProviderFlags } from "@/lib/providers";
 
 /** Keyless operation is a feature — badge says so (plan.md §6). */
 export function KeyBadge({ flags }: { flags: ProviderFlags }) {
+  const { tr } = useI18n();
   const offline = flags.stt === "browser" && flags.llm === "local";
   if (offline) {
-    return (
-      <Badge tone="good">
-        <span lang="hi">ऑफ़लाइन मोड · कोई key नहीं चाहिए</span>
-      </Badge>
-    );
+    return <Badge tone="good">{tr("case.offline")}</Badge>;
   }
   return (
     <Badge tone="neutral">

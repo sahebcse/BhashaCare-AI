@@ -15,12 +15,20 @@ Local dev:
 
 ```bash
 npm i
-npm run db:seed
-npm run dev
+npm run db:seed   # 7 users + 3 cases + 2 Rxs (idempotent; also auto-seeds on boot)
+npm run dev       # http://localhost:3000
 ```
 
-Mock sign-in (no passwords): **Meena Devi** (Patient) · **Dr. Sharma** (Doctor) ·
-**ASHA Worker** (Helper) — one tap on the home screen. `/doctor` needs Doctor/Helper.
+Mock sign-in (no passwords) at `/login` — one tap, `?next=` redirect:
+Patients Meena Devi / Ramesh Yadav / Lakshmi Devi ·
+Doctors Dr. Sharma / Dr. Verma · Helpers ASHA Worker / Ravi Kumar.
+
+## Languages (6, offline)
+
+Header switcher: English · हिंदी · বাংলা · मराठी · తెలుగు · தமிழ்.
+Every UI string, symptom label, spoken follow-up, Rx card and audio playback
+follows the selected language (`lib/i18n.ts` hardcoded dictionaries — no keys,
+no network). Voice recognition + TTS use the matching `*-IN` voice.
 
 ## Voice flow
 
@@ -29,7 +37,14 @@ Mock sign-in (no passwords): **Meena Devi** (Patient) · **Dr. Sharma** (Doctor)
 `POST /api/prescribe` → `/case/[id]` → **Listen** (Hindi TTS).
 
 Key-gated upgrades (all optional): `STT_PROVIDER=sarvam` + `SARVAM_API_KEY`,
-`LLM_API_KEY`. Unset → offline mode with “key not set” badge. See `.env.example`.
+`LLM_API_KEY`. Unset → offline mode with "key not set" badge. See `.env.example`.
+
+## Assign cases
+
+Doctors and helpers reassign work from the queue card or case page
+(`AssignBar`): pick any doctor/helper, or unassign. Queue filters:
+all / mine / unassigned. Only doctors and helpers can be assignees
+(patients and unknown ids → 400).
 
 ## Docs
 
@@ -45,7 +60,8 @@ Key-gated upgrades (all optional): `STT_PROVIDER=sarvam` + `SARVAM_API_KEY`,
 |---|---|---|
 | GET | `/api/health` | — |
 | GET/POST | `/api/cases` | `?status=` / create-case |
-| GET/PATCH | `/api/cases/[id]` | / `{status}` |
+| GET/PATCH | `/api/cases/[id]` | / `{status, assigneeId}` (assignee must be doctor/helper, null unassigns) |
+| GET | `/api/users` | mock roster (id, role, lang, email) |
 | POST | `/api/parse` | `{transcript, lang}` |
 | POST | `/api/prescribe` | `{caseId, transcript}` |
 | GET | `/api/flags` | — |

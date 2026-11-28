@@ -91,7 +91,7 @@ describe("POST /api/prescribe (plan.md §7-Phase 2, ≥10 incl. engine)", () => 
 describe("buildInstructionsHi", () => {
   it("renders dose + freq + days sentence", () => {
     const s = buildInstructionsHi([
-      { name: "Paracetamol", dose: "650mg", freqHi: "सुबह-शाम खाने के बाद", days: 3, needsConfirm: false },
+      { name: "Paracetamol", dose: "650mg", freqKey: "morning-evening", freqHi: "सुबह-शाम खाने के बाद", days: 3, needsConfirm: false },
     ]);
     expect(s).toMatch(/Paracetamol/);
     expect(s).toMatch(/3 दिन तक/);
@@ -99,7 +99,7 @@ describe("buildInstructionsHi", () => {
 
   it("notes missing days instead of inventing", () => {
     const s = buildInstructionsHi([
-      { name: "Cetirizine", dose: null, freqHi: "रात को", days: null, needsConfirm: true },
+      { name: "Cetirizine", dose: null, freqKey: "night", freqHi: "रात को", days: null, needsConfirm: true },
     ]);
     expect(s).toMatch(/कितने दिन/);
   });

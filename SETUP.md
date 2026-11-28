@@ -24,13 +24,17 @@ npm run db:seed   # 3 users + 3 cases + 2 Rxs (idempotent — run twice safely)
 npm run dev       # http://localhost:3000
 ```
 
-## Mock users (no passwords)
+## Mock users (no passwords) — also on `/login`
 
-| Card | Role | Can open |
+| Who | Role | Lang |
 |---|---|---|
-| Meena Devi (मरीज़) | PATIENT | patient flow |
-| Dr. Sharma (डॉक्टर) | DOCTOR | + `/doctor` queue |
-| ASHA Worker (सहायक) | HELPER | + `/doctor` queue |
+| Meena Devi `patient@demo.in` | PATIENT | hi |
+| Ramesh Yadav `ramesh@demo.in` | PATIENT | hi |
+| Lakshmi Devi `lakshmi@demo.in` | PATIENT | ta |
+| Dr. Sharma `doctor@demo.in` | DOCTOR | hi |
+| Dr. Verma `verma@demo.in` | DOCTOR | en |
+| ASHA Worker `asha@demo.in` | HELPER | hi |
+| Ravi Kumar `ravi@demo.in` | HELPER | bn |
 
 ## Optional keys (all blank-safe)
 

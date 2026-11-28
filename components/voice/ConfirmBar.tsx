@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { startListening, stopSpeaking, detectConfirm } from "@/lib/voice";
+import { useI18n } from "@/components/i18n/LanguageContext";
 import { Button } from "@/components/ui/Button";
 
 /**
@@ -17,11 +18,10 @@ export function ConfirmBar({
   onYes: () => void;
   onNo: () => void;
 }) {
+  const { tr } = useI18n();
   useEffect(() => {
     if (!active) return;
     const stop = startListening({
-      lang: "hi",
-      silenceMs: 1200,
       onFinal: (text) => {
         const c = detectConfirm(text);
         if (c === "yes") {
@@ -43,18 +43,13 @@ export function ConfirmBar({
   if (!active) return null;
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-teal-800 p-4 text-white">
-      <p className="text-center text-lg font-bold" lang="hi">
-        क्या यह सही है? “हाँ” बोलें या दबाएं
-      </p>
+      <p className="text-center text-lg font-bold">{tr("home.reviewQ")}</p>
       <div className="grid grid-cols-2 gap-2">
-        <Button
-          onClick={onYes}
-          className="bg-white text-teal-900 hover:bg-teal-50"
-        >
-          <span lang="hi">हाँ, सही है ✓</span>
+        <Button onClick={onYes} className="bg-white text-teal-900 hover:bg-teal-50">
+          {tr("home.yes")}
         </Button>
         <Button onClick={onNo} variant="secondary">
-          <span lang="hi">नहीं, दोबारा ✗</span>
+          {tr("home.no")}
         </Button>
       </div>
     </div>

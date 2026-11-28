@@ -116,11 +116,12 @@ Rules:
 
 ## 4. Auth — mocked (mirrors wedding-project pattern, no signup friction)
 
-No passwords, no OAuth, no Firebase. Landing shows **"Continue as…"** cards (exactly like wedding `login` seed users):
+No passwords, no OAuth, no Firebase. Landing shows **"Continue as…"** cards and a dedicated **`/login`** page (role-grouped one-tap cards + email lookup + `?next=` redirect), mirroring the wedding login UX.
 
-- `Meena Devi — Patient (Hindi)` → `patient@demo.in / PATIENT`
-- `Dr. Sharma — Doctor` → `doctor@demo.in / DOCTOR`
-- `ASHA Worker — Helper` → `asha@demo.in / HELPER`
+Seeded roster (7 demo users, `lib/mock-users.ts`):
+- Patients: Meena Devi (`patient@demo.in`, hi), Ramesh Yadav (`ramesh@demo.in`, hi), Lakshmi Devi (`lakshmi@demo.in`, ta)
+- Doctors: Dr. Sharma (`doctor@demo.in`, hi), Dr. Verma (`verma@demo.in`, en)
+- Helpers: ASHA Worker (`asha@demo.in`, hi), Ravi Kumar (`ravi@demo.in`, bn)
 
 Implementation: `lib/mock-users.ts` + `MockUserBar` (localStorage `bhasha-user`), `RoleGate` equivalent: `/doctor` requires DOCTOR or HELPER, patient pages open to all (judges land straight in). Switching user = one tap, no reload data loss. Documented in README + SETUP. Real auth listed as Round 3.
 
@@ -163,7 +164,7 @@ Implementation: `lib/mock-users.ts` + `MockUserBar` (localStorage `bhasha-user`)
 Build:
 - Next.js 15 + TS + Tailwind v4 + Zod + Vitest; `output: standalone`.
 - `lib/db.ts` (§3 DDL), `lib/mock-users.ts` (§4), `MockUserBar`, `AppShell` (nav, role badge, mobile layout), toasters.
-- `scripts/seed-demo.ts` (3 users + 3 cases + 2 Rxs, idempotent).
+- `scripts/seed-demo.ts` (7 users + 3 cases + 2 Rxs, idempotent; auto-seeds on boot so fresh Docker volumes work with zero manual steps).
 - `docker-compose.yml` + `Dockerfile` + `/api/health` + `.env.example` (all optional keys blank) + README skeleton.
 - Unit: mock-user switch, validators reject empty transcript, seed idempotent (run twice → same counts).
 
@@ -269,9 +270,30 @@ Sign-off:
 
 ---
 
+### PHASE 6 — Mock login page + 6-language i18n + case assignment (post-MVP extension)
+
+Build:
+- `/login`: role-grouped one-tap cards for 7 onboarded users (2 doctors, 2 helpers, 3 patients) + email lookup; `?next=` redirect; mirrors wedding login UX without passwords.
+- `lib/i18n.ts`: hardcoded 6-language dictionaries (en/hi/bn/mr/te/ta — offline, zero keys) + `LanguageProvider`/`LanguageSwitcher` (localStorage `bhasha-lang`) + clinical labels (17 symptoms, 6 follow-ups, 7 freq patterns, per-language Rx sentences). All UI chrome, symptom pills, follow-ups, Rx cards and TTS use the selected language.
+- `lib/parse-hinglish.ts`: emits `followUpKey` + `freqKey` (storage schema unchanged — keys re-derived client-side via `followUpKeyFor`); voice layer maps lang → BCP-47 (`hi-IN`…`ta-IN`).
+- Assignment: `cases.assigneeId` (auto-migrated), `GET/PATCH /api/cases/[id]` joins + validates (DOCTOR|HELPER only, null unassigns), `GET /api/users` roster, `AssignBar` on queue cards + case detail, queue filters (all/mine/unassigned).
+- Unit (≥14 new): i18n dictionary completeness (all 6 langs share the EN key set), fallback rules, BCP-47 map, symptom/follow-up/freq labels per lang, rxSentence per lang, assign/transfer/unassign, invalid assignee (patient/unknown → 400), status-400 contract.
+
+Browser:
+1. `/login` shows 7 users in 3 groups; one tap signs in; unknown email shows error.
+2. Switch language → every string changes (home/doctor/case/login), TTS speaks the new language.
+3. Doctor assigns case to Dr. Verma → badge updates; transfer to helper; unassign.
+
+Sign-off:
+- [ ] 74+ tests green, tsc + lint clean, prod build clean
+- [ ] Full voice loop passes in Tamil/Bengali UI (tap fallback path)
+- [ ] `npm run qa` green incl. coverage gate
+
+---
+
 ## 8. Build order (one go, stop only on red)
 
-0 → 1 → 2 → 3 → 4 → 5. Do not start next phase until current sign-off boxes ticked + `vitest` green + browser viewports clean. If a phase fails, fix in place (no forward patching).
+0 → 1 → 2 → 3 → 4 → 5 → 6. Do not start next phase until current sign-off boxes ticked + `vitest` green + browser viewports clean. If a phase fails, fix in place (no forward patching).
 
 ## 9. Risks + fallbacks
 

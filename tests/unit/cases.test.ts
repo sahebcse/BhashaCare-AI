@@ -91,4 +91,69 @@ describe("cases API edge cases (QA-04 + guards)", () => {
     expect(res.status).toBe(400);
     closeDb();
   });
+
+  it("assign to doctor → 200 + assigneeName; transfer works", async () => {
+    const created = await (
+      await createCase(
+        req("http://x/api/cases", {
+          method: "POST",
+          body: JSON.stringify({ patientId: "u-p", transcript: "x" }),
+        })
+      )
+    ).json();
+    const ctx = { params: Promise.resolve({ id: created.id }) } as {
+      params: Promise<{ id: string }>;
+    };
+    // need staff users in this temp DB
+    const { getDb } = await import("@/lib/db");
+    getDb()
+      .prepare(
+        "INSERT OR IGNORE INTO mock_users (id, name, nameHi, role, lang, email) VALUES ('u-d','Dr D','डॉ','DOCTOR','hi','d@t.in'), ('u-h','Help H','स','HELPER','hi','h@t.in')"
+      )
+      .run();
+    const a1 = await patchCase(
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":"u-d"}' }),
+      ctx
+    );
+    expect(a1.status).toBe(200);
+    expect(((await a1.json()) as { assigneeName: string }).assigneeName).toBe("Dr D");
+    // transfer to helper
+    const a2 = await patchCase(
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":"u-h"}' }),
+      ctx
+    );
+    expect(((await a2.json()) as { assigneeName: string }).assigneeName).toBe("Help H");
+    // unassign
+    const a3 = await patchCase(
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":null}' }),
+      ctx
+    );
+    expect(((await a3.json()) as { assigneeId: null }).assigneeId).toBeNull();
+    closeDb();
+  });
+
+  it("assign to patient or unknown user → 400", async () => {
+    const created = await (
+      await createCase(
+        req("http://x/api/cases", {
+          method: "POST",
+          body: JSON.stringify({ patientId: "u-p", transcript: "x" }),
+        })
+      )
+    ).json();
+    const ctx = { params: Promise.resolve({ id: created.id }) } as {
+      params: Promise<{ id: string }>;
+    };
+    const badRole = await patchCase(
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":"u-p"}' }),
+      ctx
+    );
+    expect(badRole.status).toBe(400);
+    const unknown = await patchCase(
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":"ghost"}' }),
+      ctx
+    );
+    expect(unknown.status).toBe(400);
+    closeDb();
+  });
 });

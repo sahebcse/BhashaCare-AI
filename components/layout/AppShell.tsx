@@ -1,9 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MockUserBar } from "./MockUserBar";
-import { Toaster } from "@/components/ui/Toaster";
+import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { useI18n } from "@/components/i18n/LanguageContext";
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const { tr } = useI18n();
   return (
     <div className="flex min-h-full flex-col bg-teal-50/50">
       <header className="border-b border-teal-100 bg-white">
@@ -19,39 +23,32 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="block text-lg font-extrabold text-teal-900">
                 BhashaCare
               </span>
-              <span className="block text-xs text-slate-500" lang="hi">
-                बोलकर इलाज — voice-first care
-              </span>
+              <span className="block text-xs text-slate-500">{tr("app.speakCare")}</span>
             </span>
           </Link>
           <nav className="flex items-center gap-2 text-sm font-semibold">
-            <Link
-              href="/"
-              className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50"
-            >
-              Patient
+            <Link href="/" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+              {tr("nav.patient")}
             </Link>
-            <Link
-              href="/doctor"
-              className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50"
-            >
-              Doctor
+            <Link href="/doctor" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+              {tr("nav.doctor")}
             </Link>
+            <Link href="/login" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+              {tr("nav.login")}
+            </Link>
+            <LanguageSwitcher />
           </nav>
         </div>
         <div className="mx-auto w-full max-w-4xl px-4 pb-3">
           <MockUserBar compact />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
-        {children}
-      </main>
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">{children}</main>
       <footer className="border-t border-teal-100 bg-white">
         <div className="mx-auto w-full max-w-4xl px-4 py-3 text-xs text-slate-500">
-          BhashaCare-AI prototype · mock sign-in, no real data · Round 2 build
+          {tr("footer.note")}
         </div>
       </footer>
-      <Toaster />
     </div>
   );
 }

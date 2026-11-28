@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AppShell } from "@/components/layout/AppShell";
+import { LanguageProvider } from "@/components/i18n/LanguageContext";
 
 export const metadata: Metadata = {
   title: "BhashaCare — बोलकर इलाज",
@@ -16,7 +17,9 @@ export default function RootLayout({
   return (
     <html lang="hi" className="h-full antialiased">
       <body className="min-h-full">
-        <AppShell>{children}</AppShell>
+        <LanguageProvider>
+          <AppShell>{children}</AppShell>
+        </LanguageProvider>
       </body>
     </html>
   );
