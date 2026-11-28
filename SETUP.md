@@ -44,6 +44,6 @@ npm run dev       # http://localhost:3000
 | Symptom | Fix |
 |---|---|
 | Mic blocked | allow mic in Chrome site settings; tap fallback still works |
-| Port 3000 busy | `PORT=3001 npm run dev` (compose: edit `compose.yaml` port) |
+| Port 3000 busy | `PORT=3001 npm run dev` (compose: edit `docker-compose.yml` port) |
 | Stale DB | delete `data/bhasha.db` (local) or `docker compose down -v` |
 | `vitest` fails | `npm i --legacy-peer-deps`, rerun `npx vitest run` |

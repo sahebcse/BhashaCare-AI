@@ -78,7 +78,11 @@ describe("POST /api/prescribe (plan.md §7-Phase 2, ≥10 incl. engine)", () => 
     const res = await POST(req({ caseId, transcript: "Paracetamol 650 raat ko 5 din" }));
     const data = await res.json();
     expect(data.items[0].days).toBe(5);
-    const n = (getDb().prepare("SELECT COUNT(*) AS n FROM prescriptions").get() as { n: number }).n;
+    const n = (
+      getDb().prepare("SELECT COUNT(*) AS n FROM prescriptions WHERE caseId = ?").get(caseId) as {
+        n: number;
+      }
+    ).n;
     expect(n).toBe(1);
     closeDb();
   });

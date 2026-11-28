@@ -47,7 +47,7 @@ Third-party deps (all optional, all with local fallback — deck must list cost/
 | Tests | Vitest + Testing Library (unit) + manual browser checklist per phase | Fast, local |
 | Seed | `scripts/seed-demo.ts` (tsx) — 1 doctor, 3 demo cases, 2 sample Rxs | One-command demo data |
 | Animations | CSS keyframes + inline SVG (mic pulse, waveform, Raksha-style dividers) | Light, no heavy assets |
-| Docker | Multi-stage `Dockerfile` + single-service `compose.yaml`, `HEALTHCHECK` on `/api/health` | `docker compose up --build` is the judge command |
+| Docker | Multi-stage `Dockerfile` + single-service `docker-compose.yml`, `HEALTHCHECK` on `/api/health` | `docker compose up --build` is the judge command |
 
 Node: 22 LTS. Package manager: npm.
 
@@ -87,7 +87,7 @@ BhashaCare-AI/  (repo root = C:\Users\csc\Documents\workspace\BhashaCare-AI)
     seed-demo.ts
     qa.sh                           # QA pipeline entry (see §8)
   tests/unit/*.test.ts
-  compose.yaml
+  docker-compose.yml (judges start with this exact filename)
   Dockerfile
   .dockerignore
   .env.example
@@ -164,7 +164,7 @@ Build:
 - Next.js 15 + TS + Tailwind v4 + Zod + Vitest; `output: standalone`.
 - `lib/db.ts` (§3 DDL), `lib/mock-users.ts` (§4), `MockUserBar`, `AppShell` (nav, role badge, mobile layout), toasters.
 - `scripts/seed-demo.ts` (3 users + 3 cases + 2 Rxs, idempotent).
-- `compose.yaml` + `Dockerfile` + `/api/health` + `.env.example` (all optional keys blank) + README skeleton.
+- `docker-compose.yml` + `Dockerfile` + `/api/health` + `.env.example` (all optional keys blank) + README skeleton.
 - Unit: mock-user switch, validators reject empty transcript, seed idempotent (run twice → same counts).
 
 Browser tests:

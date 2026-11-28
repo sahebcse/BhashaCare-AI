@@ -5,8 +5,7 @@ import os from "node:os";
 import { closeDb, count } from "@/lib/db";
 import { seedDemo } from "@/scripts/seed-demo";
 
-describe("seed idempotency (plan.md §7-Phase 0)", () => {
-  beforeEach(() => {
+describe("seed idempotency (plan.md §7-Phase 0)", () => {  beforeEach(() => {
     closeDb();
     process.env.SQLITE_PATH = path.join(
       fs.mkdtempSync(path.join(os.tmpdir(), "bhasha-test-")),
@@ -22,6 +21,22 @@ describe("seed idempotency (plan.md §7-Phase 0)", () => {
 
     const second = seedDemo();
     expect(second).toEqual(first);
+    expect(count("mock_users")).toBe(3);
+    expect(count("cases")).toBe(3);
+    expect(count("prescriptions")).toBe(2);
+    closeDb();
+  });
+});
+
+describe("boot auto-seed (fresh Docker volumes must just work)", () => {
+  it("getDb() on an empty file yields seeded users+queue without seedDemo()", async () => {
+    closeDb();
+    process.env.SQLITE_PATH = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "bhasha-autoseed-")),
+      "auto.db"
+    );
+    const { getDb } = await import("@/lib/db");
+    getDb(); // boot path — no explicit seed call
     expect(count("mock_users")).toBe(3);
     expect(count("cases")).toBe(3);
     expect(count("prescriptions")).toBe(2);
