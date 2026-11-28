@@ -1,0 +1,102 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import path from "node:path";
+import fs from "node:fs";
+import os from "node:os";
+import { randomUUID } from "node:crypto";
+import { getDb, closeDb } from "@/lib/db";
+import { buildInstructionsHi } from "@/lib/parse-hinglish";
+import { POST } from "@/app/api/prescribe/route";
+
+function freshDb() {
+  closeDb();
+  process.env.SQLITE_PATH = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), "bhasha-rx-")),
+    "rx.db"
+  );
+  const db = getDb();
+  db.prepare(
+    `INSERT INTO mock_users (id, name, nameHi, role, lang, email) VALUES ('u-doc','Dr Test','डॉ','DOCTOR','hi','d@t.in')`
+  ).run();
+  const caseId = `case-${randomUUID().slice(0, 8)}`;
+  db.prepare(
+    `INSERT INTO cases (id, patientId, lang, transcript, symptoms, severity, status)
+     VALUES (?, 'u-doc', 'hi', 'bukhar', '[]', 'LOW', 'queued')`
+  ).run(caseId);
+  return caseId;
+}
+
+function req(body: unknown) {
+  return new Request("http://localhost/api/prescribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+describe("POST /api/prescribe (plan.md §7-Phase 2, ≥10 incl. engine)", () => {
+  let caseId: string;
+  beforeEach(() => {
+    caseId = freshDb();
+  });
+
+  it("201 + structured items for full dictation", async () => {
+    const res = await POST(req({ caseId, transcript: "Paracetamol 650 subah shaam 3 din" }));
+    expect(res.status).toBe(201);
+    const data = await res.json();
+    expect(data.items[0].dose).toBe("650mg");
+    expect(data.items[0].days).toBe(3);
+    expect(data.items[0].needsConfirm).toBe(false);
+    expect(data.instructionsHi).toMatch(/Paracetamol/);
+  });
+
+  it("201 with needsConfirm when dose/days missing — never invented", async () => {
+    const res = await POST(req({ caseId, transcript: "Cetirizine raat ko" }));
+    expect(res.status).toBe(201);
+    const data = await res.json();
+    expect(data.items[0].dose).toBeNull();
+    expect(data.items[0].days).toBeNull();
+    expect(data.items[0].needsConfirm).toBe(true);
+  });
+
+  it("404 for unknown case", async () => {
+    const res = await POST(req({ caseId: "case-nope", transcript: "Dolo 650 subah 3 din" }));
+    expect(res.status).toBe(404);
+  });
+
+  it("400 for empty transcript", async () => {
+    const res = await POST(req({ caseId, transcript: "   " }));
+    expect(res.status).toBe(400);
+  });
+
+  it("400 for invalid JSON", async () => {
+    const res = await POST(req("{oops"));
+    expect(res.status).toBe(400);
+  });
+
+  it("re-prescribe overwrites (one Rx per case)", async () => {
+    await POST(req({ caseId, transcript: "Dolo 650 subah 2 din" }));
+    const res = await POST(req({ caseId, transcript: "Paracetamol 650 raat ko 5 din" }));
+    const data = await res.json();
+    expect(data.items[0].days).toBe(5);
+    const n = (getDb().prepare("SELECT COUNT(*) AS n FROM prescriptions").get() as { n: number }).n;
+    expect(n).toBe(1);
+    closeDb();
+  });
+});
+
+describe("buildInstructionsHi", () => {
+  it("renders dose + freq + days sentence", () => {
+    const s = buildInstructionsHi([
+      { name: "Paracetamol", dose: "650mg", freqHi: "सुबह-शाम खाने के बाद", days: 3, needsConfirm: false },
+    ]);
+    expect(s).toMatch(/Paracetamol/);
+    expect(s).toMatch(/3 दिन तक/);
+  });
+
+  it("notes missing days instead of inventing", () => {
+    const s = buildInstructionsHi([
+      { name: "Cetirizine", dose: null, freqHi: "रात को", days: null, needsConfirm: true },
+    ]);
+    expect(s).toMatch(/कितने दिन/);
+  });
+});

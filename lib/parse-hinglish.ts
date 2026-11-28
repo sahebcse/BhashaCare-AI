@@ -117,6 +117,17 @@ const FREQ_PATTERNS: { re: RegExp; hi: string; en: string }[] = [
   { re: /khane\s*ke\s*baad|after\s*food|after\s*meal/, hi: "खाने के बाद", en: "After food" },
 ];
 
+/** Hindi playback sentence from structured items (Phase 3 Listen reuses this). */
+export function buildInstructionsHi(items: DoseItem[]): string {
+  return items
+    .map((it) => {
+      const dose = it.dose ? ` ${it.dose}` : "";
+      const days = it.days ? `, ${it.days} दिन तक` : ", कितने दिन — डॉक्टर बताएं";
+      return `${it.name}${dose} — ${it.freqHi}${days}।`;
+    })
+    .join(" ");
+}
+
 /** Doctor-side: dictated prescription → structured items. Never invents dose/days. */
 export function parsePrescription(transcript: string): DoseItem[] {
   const chunks = transcript
