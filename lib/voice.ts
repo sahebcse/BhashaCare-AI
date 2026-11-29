@@ -154,7 +154,12 @@ export function startListening(h: ListenHandlers): () => void {
     if (!stopped) h.onError?.("माफ़ कीजिए, सुन नहीं पाया। कृपया फिर से बोलें।");
   };
   rec.onend = () => {
-    if (!stopped && finalText) h.onFinal?.(finalText, finalConf);
+    // Recognition can end before the silence timer fires (early cutoff):
+    // claim the single onFinal here so the timer cannot fire it twice.
+    if (!stopped && finalText) {
+      stopped = true;
+      h.onFinal?.(finalText, finalConf);
+    }
   };
 
   try {

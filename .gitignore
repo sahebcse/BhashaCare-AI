@@ -43,12 +43,10 @@ yarn-error.log*
 __pycache__/
 *.tsbuildinfo
 
-# video production (large, generated — never commit)
-videos/*.mp4
-videos/*.wav
-videos/assets/takes/
-videos/assets/plates/
+# video production (large, generated — never commit; only script + captions stay)
+videos/*
 !videos/script.md
+!videos/*.srt
 
 # typescript
 *.tsbuildinfo

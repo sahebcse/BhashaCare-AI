@@ -38,7 +38,8 @@ STUB = """
           length: 1,
         });
         if (!isFinal) setTimeout(step, 220);
-        else setTimeout(() => this.onend && this.onend(), 300);
+        // recognition ends AFTER the silence window in real browsers
+        else setTimeout(() => this.onend && this.onend(), 1800);
       };
       if (!words.length) { setTimeout(() => this.onend && this.onend(), 300); return; }
       setTimeout(step, 400);
@@ -86,7 +87,7 @@ def take_a(p):
         "document.querySelector('main').innerText.toLowerCase().includes('cough')",
         timeout=15000,
     )
-    page.wait_for_timeout(2500)  # beat: let viewer read pills + follow-up
+    page.wait_for_timeout(6000)  # beat: let viewer read pills + follow-up
     # confirm: the voice path ("haan") usually confirms by itself; otherwise click.
     try:
         page.wait_for_function(
@@ -99,7 +100,7 @@ def take_a(p):
             "document.querySelector('main').innerText.toLowerCase().includes('queued')",
             timeout=15000,
         )
-    page.wait_for_timeout(3000)  # beat: queued card on screen
+    page.wait_for_timeout(6000)  # beat: queued card readable
     body = page.inner_text("main")
     assert re.search(r"case-[0-9a-f]{8}", body), f"no case id: {body[:200]}"
     print("TAKE-A ok:", re.search(r"case-[0-9a-f]{8}", body).group(0))
@@ -129,25 +130,25 @@ def take_b2(p):
     ])
     login_as(page, "u-sharma")
     page.goto(BASE + "/doctor", wait_until="networkidle")
-    page.wait_for_timeout(4000)  # beat: queue visible
+    page.wait_for_timeout(5000)  # beat: queue visible
     before = page.inner_text("main")
     assert "waiting" in before.lower(), f"queue missing: {before[:200]}"
     # open first case card
     page.locator("main button").filter(has_text="bukhar").first.click()
-    page.wait_for_timeout(2500)  # beat: case detail readable
+    page.wait_for_timeout(4000)  # beat: case detail readable
     # assign to self
     page.get_by_role("combobox", name=re.compile(r"Assigned to", re.I)).select_option("u-sharma")
-    page.wait_for_timeout(2000)
+    page.wait_for_timeout(3000)  # beat: assignment visible
     # dictate
     page.get_by_role("button", name=re.compile(r"Dictate Rx", re.I)).click()
     page.wait_for_function(
         "document.querySelector('main').innerText.includes('Paracetamol')",
         timeout=20000,
     )
-    page.wait_for_timeout(3000)  # beat: Rx card readable
+    page.wait_for_timeout(5000)  # beat: Rx card readable
     # close
     page.get_by_role("button", name=re.compile(r"close case", re.I)).click()
-    page.wait_for_timeout(5500)  # beat: toasts fade, clean queue tail
+    page.wait_for_timeout(4000)  # beat: queue count drops, toasts fade
     after = page.inner_text("main")
     print("TAKE-B2 ok")
     ctx.close()

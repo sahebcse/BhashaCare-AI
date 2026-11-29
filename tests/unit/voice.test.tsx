@@ -112,6 +112,20 @@ describe("voice.ts browser wrappers (mocked Web Speech)", () => {
     expect(() => stop()).not.toThrow();
   });
 
+  it("onend racing the silence timer fires onFinal exactly once", () => {
+    mockApis();
+    const finals: string[] = [];
+    startListening({
+      silenceMs: 1500,
+      onFinal: (t) => finals.push(t),
+    });
+    const rec = MockRec.instances[0];
+    rec.emit("bukhar hai", true, 0.85);
+    rec.onend?.(); // recognition ends 300ms after final, timer needs 1500ms
+    vi.advanceTimersByTime(2000);
+    expect(finals).toEqual(["bukhar hai"]);
+  });
+
   it("stop() before silence suppresses onFinal", () => {
     mockApis();
     const finals: string[] = [];
