@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { MockUserBar, useMockUser } from "./MockUserBar";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
+import { Toaster } from "@/components/ui/Toaster";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { canAccessDoctor } from "@/lib/mock-users";
 
@@ -55,6 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">{children}</main>
+      <Toaster />
       <footer className="border-t border-teal-100 bg-white">
         <div className="mx-auto w-full max-w-4xl px-4 py-3 text-xs text-slate-500">
           {tr("footer.note")}

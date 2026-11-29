@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, act } from "@testing-library/react";
 import { SymptomCard } from "@/components/case/SymptomCard";
 import { KeyBadge } from "@/components/case/KeyBadge";
+import { Toaster } from "@/components/ui/Toaster";
+import { toast } from "@/lib/toast";
 
 /** Component tests (Testing Library) — pills, banner text, offline badge. */
 describe("SymptomCard", () => {
@@ -53,5 +55,17 @@ describe("KeyBadge", () => {
       />
     );
     expect(screen.getByText(/stt:browser/)).toBeTruthy();
+  });
+});
+
+describe("Toaster", () => {
+  it("renders toast() messages so role-gate notices are visible", () => {
+    vi.useFakeTimers();
+    render(<Toaster />);
+    act(() => {
+      toast("doctors and helpers only");
+    });
+    expect(screen.getByText("doctors and helpers only")).toBeTruthy();
+    vi.useRealTimers();
   });
 });
