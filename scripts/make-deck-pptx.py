@@ -471,6 +471,7 @@ def s10_ask(prs):
         ("Beachhead: ASHA workers + PHCs — they own patient trust.", False),
         ("Motion: 60-second speak-and-see demo camps, NGO drives.", False),
         ("Free for patients; per-clinic SaaS; NHM alignment for scale.", False),
+        ("Moat: Hinglish medical speech corpus + low-bandwidth-first UX.", False),
         ("Round 3: SOS voice trigger, offline voice notes, reminders.", False),
         ("With the right encouragement and support, this hackathon project becomes a real startup — care for lakhs of Indians: a healthier generation, medical relief for the elderly and the needy, real treatment in their comfort zone, with ease of access to actual health.", True),
         ("Quality healthcare, as natural as talking to a trusted family doctor.", True),
