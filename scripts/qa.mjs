@@ -112,20 +112,36 @@ if (up) {
     })).json();
     const flags = await (await fetch(`${base}/api/flags`)).json();
     flagsOk = flags.stt === "browser" && flags.llm === "local";
+    const H = (uid) => ({ "Content-Type": "application/json", "x-user-id": uid });
     const created = await (await fetch(`${base}/api/cases`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: H("u-meena"),
       body: JSON.stringify({ patientId: "u-meena", transcript: "bukhar", symptoms: [], severity: "LOW" }),
     })).json();
     caseId = created.id;
-    const one = await (await fetch(`${base}/api/cases/${caseId}`)).json();
+    const one = await (await fetch(`${base}/api/cases/${caseId}`, { headers: { "x-user-id": "u-meena" } })).json();
     const rx = await (await fetch(`${base}/api/prescribe`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: H("u-sharma"),
       body: JSON.stringify({ caseId, transcript: "Paracetamol 650 subah shaam 3 din" }),
     })).json();
     const patched = await (await fetch(`${base}/api/cases/${caseId}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
+      method: "PATCH", headers: H("u-sharma"),
       body: JSON.stringify({ status: "done" }),
     })).json();
+    // Role boundaries: unsigned → 401, patient prescribing/closing → 403,
+    // patient reading another's case → 404 (no existence leak).
+    const anonPost = await fetch(`${base}/api/cases`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patientId: "u-meena", transcript: "x" }),
+    });
+    const patientRx = await fetch(`${base}/api/prescribe`, {
+      method: "POST", headers: H("u-meena"),
+      body: JSON.stringify({ caseId, transcript: "Dolo 650" }),
+    });
+    const patientPatch = await fetch(`${base}/api/cases/${caseId}`, {
+      method: "PATCH", headers: H("u-meena"),
+      body: JSON.stringify({ status: "done" }),
+    });
+    const otherRead = await fetch(`${base}/api/cases/${caseId}`, { headers: { "x-user-id": "u-ramesh" } });
     const bad = await fetch(`${base}/api/parse`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ transcript: "" }),
@@ -145,6 +161,10 @@ if (up) {
       patched.status === "done" &&
       bad.status === 400 &&
       badStatus.status === 400 &&
+      anonPost.status === 401 &&
+      patientRx.status === 403 &&
+      patientPatch.status === 403 &&
+      otherRead.status === 404 &&
       noKey.status === 503 &&
       badAudio.status === 400;
   } catch (e) {

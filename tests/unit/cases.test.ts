@@ -17,10 +17,24 @@ function freshDb() {
       "INSERT INTO mock_users (id, name, nameHi, role, lang, email) VALUES ('u-p','Pat','म','PATIENT','hi','p@t.in')"
     )
     .run();
+  getDb()
+    .prepare(
+      "INSERT INTO mock_users (id, name, nameHi, role, lang, email) VALUES ('u-d','Dr D','डॉ','DOCTOR','hi','d@t.in'), ('u-h','Help H','स','HELPER','hi','h@t.in'), ('u-p2','Pat2','म','PATIENT','hi','p2@t.in')"
+    )
+    .run();
 }
 
-const req = (url: string, init?: RequestInit) =>
-  new Request(url, { ...init, headers: { "Content-Type": "application/json" } });
+const req = (url: string, init?: RequestInit & { user?: string }) => {
+  const { user, ...rest } = init ?? {};
+  return new Request(url, {
+    ...rest,
+    headers: {
+      "Content-Type": "application/json",
+      ...((rest.headers as Record<string, string> | undefined) ?? {}),
+      ...(user ? { "x-user-id": user } : {}),
+    },
+  });
+};
 
 describe("cases API edge cases (QA-04 + guards)", () => {
   beforeEach(freshDb);
@@ -36,10 +50,11 @@ describe("cases API edge cases (QA-04 + guards)", () => {
     expect(Array.isArray(await res.json())).toBe(true);
   });
 
-  it("POST unknown patient → 400", async () => {
+  it("POST unknown patient → 400 (staff filing)", async () => {
     const res = await createCase(
       req("http://x/api/cases", {
         method: "POST",
+        user: "u-d",
         body: JSON.stringify({ patientId: "ghost", transcript: "x" }),
       })
     );
@@ -50,6 +65,7 @@ describe("cases API edge cases (QA-04 + guards)", () => {
     const res = await createCase(
       req("http://x/api/cases", {
         method: "POST",
+        user: "u-p",
         body: JSON.stringify({ patientId: "u-p", transcript: "x", severity: "CRITICAL" }),
       })
     );
@@ -57,21 +73,81 @@ describe("cases API edge cases (QA-04 + guards)", () => {
   });
 
   it("POST invalid JSON → 400", async () => {
-    const res = await createCase(req("http://x/api/cases", { method: "POST", body: "{oops" }));
+    const res = await createCase(req("http://x/api/cases", { method: "POST", user: "u-p", body: "{oops" }));
     expect(res.status).toBe(400);
+  });
+
+  it("POST without sign-in → 401; patient filing for someone else → 403", async () => {
+    const anon = await createCase(
+      req("http://x/api/cases", {
+        method: "POST",
+        body: JSON.stringify({ patientId: "u-p", transcript: "x" }),
+      })
+    );
+    expect(anon.status).toBe(401);
+    const other = await createCase(
+      req("http://x/api/cases", {
+        method: "POST",
+        user: "u-p",
+        body: JSON.stringify({ patientId: "u-d", transcript: "x" }),
+      })
+    );
+    expect(other.status).toBe(403);
   });
 
   it("GET unknown id → 404; PATCH unknown id → 404", async () => {
     const ctx = { params: Promise.resolve({ id: "case-nope" }) };
-    expect((await getCase(req("http://x/api/cases/case-nope"), ctx)).status).toBe(404);
+    expect((await getCase(req("http://x/api/cases/case-nope", { user: "u-p" }), ctx)).status).toBe(404);
     expect(
       (
         await patchCase(
-          req("http://x/api/cases/case-nope", { method: "PATCH", body: '{"status":"done"}' }),
+          req("http://x/api/cases/case-nope", { method: "PATCH", user: "u-d", body: '{"status":"done"}' }),
           ctx
         )
       ).status
     ).toBe(404);
+  });
+
+  it("GET without sign-in → 401; patient reading another's case → 404", async () => {
+    const anonCtx = { params: Promise.resolve({ id: "case-nope" }) };
+    expect((await getCase(req("http://x/api/cases/case-nope"), anonCtx)).status).toBe(401);
+    const created = await (
+      await createCase(
+        req("http://x/api/cases", {
+          method: "POST",
+          user: "u-p",
+          body: JSON.stringify({ patientId: "u-p", transcript: "x" }),
+        })
+      )
+    ).json();
+    const ctx = { params: Promise.resolve({ id: created.id }) };
+    expect((await getCase(req(`http://x/api/cases/${created.id}`, { user: "u-d" }), ctx)).status).toBe(200);
+    expect((await getCase(req(`http://x/api/cases/${created.id}`), ctx)).status).toBe(401);
+    // another patient sees "not found" — no existence leak
+    expect((await getCase(req(`http://x/api/cases/${created.id}`, { user: "u-p2" }), ctx)).status).toBe(404);
+    closeDb();
+  });
+
+  it("PATCH as patient or unsigned → 403/401 even on own case", async () => {
+    const created = await (
+      await createCase(
+        req("http://x/api/cases", {
+          method: "POST",
+          user: "u-p",
+          body: JSON.stringify({ patientId: "u-p", transcript: "x" }),
+        })
+      )
+    ).json();
+    const ctx = { params: Promise.resolve({ id: created.id }) } as {
+      params: Promise<{ id: string }>;
+    };
+    expect(
+      (await patchCase(req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"status":"done"}' }), ctx)).status
+    ).toBe(401);
+    expect(
+      (await patchCase(req(`http://x/api/cases/${created.id}`, { method: "PATCH", user: "u-p", body: '{"status":"done"}' }), ctx)).status
+    ).toBe(403);
+    closeDb();
   });
 
   it("PATCH invalid status → 400", async () => {
@@ -79,13 +155,14 @@ describe("cases API edge cases (QA-04 + guards)", () => {
       await createCase(
         req("http://x/api/cases", {
           method: "POST",
+          user: "u-p",
           body: JSON.stringify({ patientId: "u-p", transcript: "bukhar" }),
         })
       )
     ).json();
     const ctx = { params: Promise.resolve({ id: created.id }) };
     const res = await patchCase(
-      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"status":"archived"}' }),
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", user: "u-d", body: '{"status":"archived"}' }),
       ctx
     );
     expect(res.status).toBe(400);
@@ -97,6 +174,7 @@ describe("cases API edge cases (QA-04 + guards)", () => {
       await createCase(
         req("http://x/api/cases", {
           method: "POST",
+          user: "u-p",
           body: JSON.stringify({ patientId: "u-p", transcript: "x" }),
         })
       )
@@ -112,20 +190,20 @@ describe("cases API edge cases (QA-04 + guards)", () => {
       )
       .run();
     const a1 = await patchCase(
-      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":"u-d"}' }),
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", user: "u-d", body: '{"assigneeId":"u-d"}' }),
       ctx
     );
     expect(a1.status).toBe(200);
     expect(((await a1.json()) as { assigneeName: string }).assigneeName).toBe("Dr D");
     // transfer to helper
     const a2 = await patchCase(
-      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":"u-h"}' }),
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", user: "u-d", body: '{"assigneeId":"u-h"}' }),
       ctx
     );
     expect(((await a2.json()) as { assigneeName: string }).assigneeName).toBe("Help H");
     // unassign
     const a3 = await patchCase(
-      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":null}' }),
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", user: "u-h", body: '{"assigneeId":null}' }),
       ctx
     );
     expect(((await a3.json()) as { assigneeId: null }).assigneeId).toBeNull();
@@ -137,6 +215,7 @@ describe("cases API edge cases (QA-04 + guards)", () => {
       await createCase(
         req("http://x/api/cases", {
           method: "POST",
+          user: "u-p",
           body: JSON.stringify({ patientId: "u-p", transcript: "x" }),
         })
       )
@@ -145,12 +224,12 @@ describe("cases API edge cases (QA-04 + guards)", () => {
       params: Promise<{ id: string }>;
     };
     const badRole = await patchCase(
-      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":"u-p"}' }),
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", user: "u-d", body: '{"assigneeId":"u-p"}' }),
       ctx
     );
     expect(badRole.status).toBe(400);
     const unknown = await patchCase(
-      req(`http://x/api/cases/${created.id}`, { method: "PATCH", body: '{"assigneeId":"ghost"}' }),
+      req(`http://x/api/cases/${created.id}`, { method: "PATCH", user: "u-d", body: '{"assigneeId":"ghost"}' }),
       ctx
     );
     expect(unknown.status).toBe(400);

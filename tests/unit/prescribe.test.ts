@@ -25,10 +25,13 @@ function freshDb() {
   return caseId;
 }
 
-function req(body: unknown) {
+function req(body: unknown, user = "u-doc") {
   return new Request("http://localhost/api/prescribe", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(user ? { "x-user-id": user } : {}),
+    },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -71,6 +74,17 @@ describe("POST /api/prescribe (plan.md §7-Phase 2, ≥10 incl. engine)", () => 
   it("400 for invalid JSON", async () => {
     const res = await POST(req("{oops"));
     expect(res.status).toBe(400);
+  });
+
+  it("401 without sign-in; 403 for patients — only staff may prescribe", async () => {
+    expect((await POST(req({ caseId, transcript: "Dolo 650" }, ""))).status).toBe(401);
+    getDb()
+      .prepare(
+        "INSERT INTO mock_users (id, name, nameHi, role, lang, email) VALUES ('u-pat','Pat','म','PATIENT','hi','p@t.in')"
+      )
+      .run();
+    expect((await POST(req({ caseId, transcript: "Dolo 650" }, "u-pat"))).status).toBe(403);
+    closeDb();
   });
 
   it("re-prescribe overwrites (one Rx per case)", async () => {

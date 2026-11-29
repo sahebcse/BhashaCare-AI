@@ -10,6 +10,9 @@ import { KeyBadge } from "@/components/case/KeyBadge";
 import { AssignBar } from "@/components/case/AssignBar";
 import { ListenButton } from "@/components/voice/ListenButton";
 import { useI18n } from "@/components/i18n/LanguageContext";
+import { useMockUser } from "@/components/layout/MockUserBar";
+import { authHeaders } from "@/lib/mock-auth";
+import { canAccessDoctor } from "@/lib/mock-users";
 import { followUpText, langLabel, rxSentence, type LocalDoseItem } from "@/lib/i18n";
 import { followUpKeyFor } from "@/lib/parse-hinglish";
 import type { ProviderFlags } from "@/lib/providers";
@@ -38,12 +41,13 @@ const TONE = { LOW: "good", MEDIUM: "warn", HIGH: "bad" } as const;
 /** Phase 3 (+6 i18n/assign) — case detail with audio playback, flags, assignment. */
 export function CaseDetail({ id }: { id: string }) {
   const { tr, lang } = useI18n();
+  const { user, ready } = useMockUser();
   const [data, setData] = useState<CaseDetailData | null>(null);
   const [flags, setFlags] = useState<ProviderFlags | null>(null);
   const [missing, setMissing] = useState(false);
 
   const load = () => {
-    fetch(`/api/cases/${id}`)
+    fetch(`/api/cases/${id}`, { headers: authHeaders() })
       .then((r) => {
         if (!r.ok) throw new Error("nf");
         return r.json();
@@ -53,8 +57,9 @@ export function CaseDetail({ id }: { id: string }) {
   };
 
   useEffect(() => {
+    if (!ready || !user) return;
     let cancelled = false;
-    fetch(`/api/cases/${id}`)
+    fetch(`/api/cases/${id}`, { headers: authHeaders() })
       .then((r) => {
         if (!r.ok) throw new Error("nf");
         return r.json();
@@ -74,7 +79,24 @@ export function CaseDetail({ id }: { id: string }) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, ready, user]);
+
+  // Role rule: a case page belongs to its patient + staff. Logged-out
+  // visitors sign in first; other patients see "not found" (no existence leak).
+  if (!ready) return null;
+  if (!user) {
+    return (
+      <Card>
+        <p className="font-bold">{tr("case.login")}</p>
+        <Link
+          href={`/login?next=${encodeURIComponent(`/case/${id}`)}`}
+          className="mt-4 inline-flex min-h-[48px] items-center rounded-xl bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800"
+        >
+          {tr("nav.login")}
+        </Link>
+      </Card>
+    );
+  }
 
   if (missing)
     return (
@@ -150,13 +172,15 @@ export function CaseDetail({ id }: { id: string }) {
         </div>
       </Card>
 
-      <AssignBar
-        key={`${data.id}-${data.assigneeId ?? "none"}`}
-        caseId={data.id}
-        assigneeId={data.assigneeId ?? null}
-        assigneeName={data.assigneeName ?? null}
-        onChanged={load}
-      />
+      {canAccessDoctor(user) && (
+        <AssignBar
+          key={`${data.id}-${data.assigneeId ?? "none"}`}
+          caseId={data.id}
+          assigneeId={data.assigneeId ?? null}
+          assigneeName={data.assigneeName ?? null}
+          onChanged={load}
+        />
+      )}
 
       {data.prescription ? (
         <div className="flex flex-col gap-3">

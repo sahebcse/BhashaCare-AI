@@ -80,6 +80,19 @@ export function signInByEmail(email: string): MockUser | null {
   return u;
 }
 
+/**
+ * Identity header for mutating API calls (see lib/api-auth.ts).
+ * The server resolves this id to a role and enforces role boundaries.
+ */
+export function authHeaders(): Record<string, string> {
+  try {
+    const id = window.localStorage.getItem(MOCK_USER_STORAGE_KEY);
+    return id ? { "x-user-id": id } : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Reactive mock session — updates every component on sign-in/out, no reload. */
 export function useMockUser(): {
   user: MockUser | null;

@@ -1,16 +1,21 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { updateCaseSchema } from "@/lib/validators";
+import { getCaller, isStaff } from "@/lib/api-auth";
 
 function withSymptoms(row: Record<string, unknown>) {
   return { ...row, symptoms: JSON.parse((row.symptoms as string) || "[]") };
 }
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const caller = getCaller(req);
+  if (!caller) {
+    return NextResponse.json({ error: "sign in required" }, { status: 401 });
+  }
   const db = getDb();
   const row = db
     .prepare(
@@ -21,6 +26,10 @@ export async function GET(
     )
     .get(id) as Record<string, unknown> | undefined;
   if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
+  // Role rule: patients see only their own cases; doctors/helpers see all.
+  if (!isStaff(caller) && (row as Record<string, unknown>).patientId !== caller.id) {
+    return NextResponse.json({ error: "not found" }, { status: 404 });
+  }
   const rx = db
     .prepare("SELECT * FROM prescriptions WHERE caseId = ?")
     .get(id) as Record<string, unknown> | undefined;
@@ -36,6 +45,14 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const caller = getCaller(req);
+  if (!caller) {
+    return NextResponse.json({ error: "sign in required" }, { status: 401 });
+  }
+  // Role rule: only doctors/helpers may reassign or close cases.
+  if (!isStaff(caller)) {
+    return NextResponse.json({ error: "doctors and helpers only" }, { status: 403 });
+  }
   const { id } = await params;
   let body: unknown;
   try {

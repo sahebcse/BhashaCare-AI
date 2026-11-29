@@ -10,6 +10,7 @@ import { TranscriptView } from "@/components/voice/TranscriptView";
 import { ConfirmBar } from "@/components/voice/ConfirmBar";
 import { SymptomCard } from "@/components/case/SymptomCard";
 import { useMockUser } from "@/components/layout/MockUserBar";
+import { authHeaders } from "@/lib/mock-auth";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import {
   startListeningAuto as startListening,
@@ -126,7 +127,7 @@ export default function Home() {
     try {
       const res = await fetch("/api/cases", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           patientId: user?.id ?? "u-meena",
           lang: user?.lang ?? lang,
@@ -213,7 +214,15 @@ export default function Home() {
     } else if (key === "listen") {
       openMyPrescription();
     } else if (key === "doctors") {
-      router.push("/doctor");
+      // Role rule: the queue belongs to doctors/helpers. Patients get a
+      // spoken-loud explanation instead of a denial page.
+      if (!user) {
+        needLogin("/doctor");
+      } else if (user.role === "PATIENT") {
+        toast(tr("gate.msg"));
+      } else {
+        router.push("/doctor");
+      }
     } else {
       router.push("/login");
     }

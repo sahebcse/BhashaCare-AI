@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/LanguageContext";
+import { authHeaders } from "@/lib/mock-auth";
 import { toast } from "@/lib/toast";
 
 interface StaffUser {
@@ -51,7 +52,7 @@ export function AssignBar({
     try {
       const res = await fetch(`/api/cases/${caseId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ assigneeId: value === "" ? null : value }),
       });
       if (!res.ok) throw new Error("assign failed");

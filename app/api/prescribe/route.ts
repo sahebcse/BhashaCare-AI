@@ -2,13 +2,22 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { prescribeRequestSchema } from "@/lib/validators";
+import { getCaller, isStaff } from "@/lib/api-auth";
 import { parsePrescription, buildInstructionsHi } from "@/lib/parse-hinglish";
 
 /**
  * POST {caseId, transcript, lang} → structured Rx, saved to case.
  * Missing dose/days are FLAGGED (needsConfirm), never invented (plan.md §7-Phase 2).
+ * Role rule: only doctors/helpers may dictate prescriptions.
  */
 export async function POST(req: Request) {
+  const caller = getCaller(req);
+  if (!caller) {
+    return NextResponse.json({ error: "sign in required" }, { status: 401 });
+  }
+  if (!isStaff(caller)) {
+    return NextResponse.json({ error: "doctors and helpers only" }, { status: 403 });
+  }
   let body: unknown;
   try {
     body = await req.json();

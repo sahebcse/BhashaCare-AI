@@ -11,6 +11,7 @@ import { SymptomCard } from "@/components/case/SymptomCard";
 import { RxCard } from "@/components/case/RxCard";
 import { AssignBar } from "@/components/case/AssignBar";
 import { useMockUser } from "@/components/layout/MockUserBar";
+import { authHeaders } from "@/lib/mock-auth";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { canAccessDoctor } from "@/lib/mock-users";
 import { startListeningAuto as startListening, stopSpeaking } from "@/lib/voice";
@@ -151,7 +152,7 @@ export default function DoctorPage() {
     try {
       const res = await fetch("/api/prescribe", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ caseId: selected.id, transcript, lang: user?.lang ?? lang }),
       });
       if (!res.ok) throw new Error("prescribe failed");
@@ -170,7 +171,7 @@ export default function DoctorPage() {
     setBusy(true);
     await fetch(`/api/cases/${selected.id}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ status: "done" }),
     });
     setSelected(null);
