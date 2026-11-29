@@ -39,8 +39,9 @@ export function SymptomCard({
             key={s.key}
             className="rounded-full bg-teal-50 px-3 py-1.5 text-sm font-semibold text-teal-900"
           >
-            {symptomLabel(s.key, lang, s.labelHi)}{" "}
-            <span className="font-normal text-teal-700">· {s.labelEn}</span>
+            {/* Monolingual pill: viewer language only (drug-style English
+                appendages leaked English into Hindi/etc. views). */}
+            {lang === "en" ? s.labelEn : symptomLabel(s.key, lang, s.labelHi)}
           </span>
         ))}
         {symptoms.length === 0 && (

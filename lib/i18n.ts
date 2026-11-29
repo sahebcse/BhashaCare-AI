@@ -762,7 +762,8 @@ export const SYMPTOM_LABELS: Record<string, Record<LangCode, string>> = {
 };
 
 export function symptomLabel(key: string, lang: string, fallbackHi: string): string {
-  return SYMPTOM_LABELS[key]?.[lang as LangCode] ?? SYMPTOM_LABELS[key]?.hi ?? fallbackHi;
+  // Monolingual by design: viewer language first, English second, raw Hindi last.
+  return SYMPTOM_LABELS[key]?.[lang as LangCode] ?? SYMPTOM_LABELS[key]?.en ?? fallbackHi;
 }
 
 export const FOLLOWUP_KEYS = ["ask-cough", "ask-fever", "ask-other", "reprompt", "urgent", "ask-more"] as const;
@@ -847,7 +848,14 @@ export const FREQ_LABELS: Record<FreqKey, Record<LangCode, string>> = {
 
 export function freqLabel(key: string, lang: string, fallbackHi: string): string {
   const table = (FREQ_LABELS as Record<string, Record<string, string>>)[key];
-  return table?.[lang] ?? table?.hi ?? fallbackHi;
+  if (table) return table[lang] ?? table.en ?? fallbackHi;
+  // Legacy rows (seeded before freqKey existed) carry only freqHi: reverse-map
+  // the Hindi text back to a key so every language still renders natively.
+  const byHi = Object.entries(FREQ_LABELS as Record<string, Record<string, string>>).find(
+    ([, labels]) => labels.hi === fallbackHi
+  );
+  if (byHi) return byHi[1][lang] ?? byHi[1].en ?? fallbackHi;
+  return fallbackHi;
 }
 
 const DAYS_WORD: Record<LangCode, string> = {
@@ -877,6 +885,16 @@ const DAYS_UNKNOWN: Record<LangCode, string> = {
   ta: "எத்தனை நாள் — மருத்துவர் சொல்வார்",
 };
 
+/** Sentence-final punctuation per language (danda only where the script uses it). */
+const SENT_END: Record<LangCode, string> = {
+  en: ".",
+  hi: "।",
+  bn: "।",
+  mr: "।",
+  te: ".",
+  ta: ".",
+};
+
 export interface LocalDoseItem {
   name: string;
   dose: string | null;
@@ -896,7 +914,7 @@ export function rxSentence(lang: string, items: LocalDoseItem[]): string {
         it.days !== null && it.days !== undefined
           ? `, ${it.days} ${DAYS_WORD[L]} ${FOR_DAYS[L]}`
           : `, ${DAYS_UNKNOWN[L]}`;
-      return `${it.name}${dose} — ${freqLabel(it.freqKey, L, it.freqHi)}${days}।`;
+      return `${it.name}${dose} — ${freqLabel(it.freqKey, L, it.freqHi)}${days}${SENT_END[L]}`;
     })
     .join(" ");
 }
