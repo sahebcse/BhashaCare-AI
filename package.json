@@ -9,7 +9,7 @@
     "lint": "eslint",
     "db:seed": "tsx scripts/seed-demo.ts",
     "test": "vitest run",
-    "deck": "python3 scripts/make-deck.py || python scripts/make-deck.py",
+    "deck": "python scripts/make-deck-pptx.py && python scripts/export-deck-pdf.py",
     "qa": "node scripts/qa.mjs"
   },
   "dependencies": {
