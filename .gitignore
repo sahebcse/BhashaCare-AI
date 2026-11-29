@@ -43,8 +43,12 @@ yarn-error.log*
 __pycache__/
 *.tsbuildinfo
 
-# vercel
-.vercel
+# video production (large, generated — never commit)
+videos/*.mp4
+videos/*.wav
+videos/assets/takes/
+videos/assets/plates/
+!videos/script.md
 
 # typescript
 *.tsbuildinfo
