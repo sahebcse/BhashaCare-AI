@@ -1,8 +1,13 @@
 # BhashaCare-AI — बोलकर इलाज (voice-first rural care)
 
+> **Judges: no setup needed.** Open the app, tap 🎤, speak — the full
+> patient → doctor → prescription loop works with **zero keys, zero signup**.
+> Mock sign-in at `/login` is one tap. Real-mic script: `VOICE-TEST.md`.
+
 Round 2 build (Healthcare access): patients **speak** symptoms in Hindi/Hinglish,
 confirm by voice, join a doctor queue; doctors **dictate** prescriptions by voice;
-patients **listen** to dosage audio. No typing, no English forms, **no keys needed**.
+patients **listen** to dosage audio. No typing, **no keys needed**.
+Default UI language is English; 5 more Indian languages one tap away.
 
 ## Run (judges)
 
@@ -25,10 +30,13 @@ Doctors Dr. Sharma / Dr. Verma · Helpers ASHA Worker / Ravi Kumar.
 
 ## Languages (6, offline)
 
-Header switcher: English · हिंदी · বাংলা · मराठी · తెలుగు · தமிழ்.
+Header switcher (default English): English · हिंदी · বাংলা · मराठी · తెలుగు · தமிழ்.
 Every UI string, symptom label, spoken follow-up, Rx card and audio playback
 follows the selected language (`lib/i18n.ts` hardcoded dictionaries — no keys,
 no network). Voice recognition + TTS use the matching `*-IN` voice.
+Structured content (symptoms, Rx, follow-ups, dosage audio) re-renders in the
+viewer's language — a Hindi case is heard in Tamil with zero re-typing
+("spoken in" badge marks the original). Free-text MT via LLM key is Round 3.
 
 ## Voice flow
 

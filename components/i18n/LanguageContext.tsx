@@ -11,26 +11,26 @@ interface I18nCtx {
 }
 
 const Ctx = createContext<I18nCtx>({
-  lang: "hi",
+  lang: "en",
   setLang: () => {},
-  tr: (k) => t("hi", k),
+  tr: (k) => t("en", k),
 });
 
 function initialLang(): LangCode {
-  if (typeof window === "undefined") return "hi";
+  if (typeof window === "undefined") return "en";
   try {
     const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
     if (saved && (LANGS as readonly { code: string }[]).some((l) => l.code === saved)) {
       return saved as LangCode;
     }
   } catch {
-    /* private mode — default Hindi */
+    /* private mode — default English */
   }
-  return "hi";
+  return "en";
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<LangCode>("hi");
+  const [lang, setLangState] = useState<LangCode>("en");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {

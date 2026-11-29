@@ -10,7 +10,7 @@ import { KeyBadge } from "@/components/case/KeyBadge";
 import { AssignBar } from "@/components/case/AssignBar";
 import { ListenButton } from "@/components/voice/ListenButton";
 import { useI18n } from "@/components/i18n/LanguageContext";
-import { followUpText, rxSentence, type LocalDoseItem } from "@/lib/i18n";
+import { followUpText, langLabel, rxSentence, type LocalDoseItem } from "@/lib/i18n";
 import { followUpKeyFor } from "@/lib/parse-hinglish";
 import type { ProviderFlags } from "@/lib/providers";
 import type { DoseItem } from "@/lib/parse-hinglish";
@@ -85,7 +85,22 @@ export function CaseDetail({ id }: { id: string }) {
         </Link>
       </Card>
     );
-  if (!data) return <p className="text-slate-600">{tr("case.loading")}</p>;
+  if (!data)
+    return (
+      <div className="flex flex-col gap-4" aria-busy="true" aria-label={tr("case.loading")}>
+        <div className="h-8 w-2/3 animate-pulse rounded-xl bg-teal-100" />
+        <div className="rounded-2xl border border-teal-100 bg-white p-4">
+          <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
+          <div className="mt-2 h-4 w-5/6 animate-pulse rounded bg-slate-100" />
+          <div className="mt-2 h-4 w-2/3 animate-pulse rounded bg-slate-100" />
+        </div>
+        <div className="rounded-2xl border border-teal-100 bg-white p-4">
+          <div className="h-4 w-1/2 animate-pulse rounded bg-slate-100" />
+          <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-slate-100" />
+        </div>
+        <p className="text-center text-sm text-slate-500">{tr("case.loading")}</p>
+      </div>
+    );
 
   const rxItems = (data.prescription?.items ?? []) as LocalDoseItem[];
   const rxText = rxItems.length > 0 ? rxSentence(lang, rxItems) : "";
@@ -112,6 +127,11 @@ export function CaseDetail({ id }: { id: string }) {
       )}
 
       <Card>
+        <div className="mb-2">
+          <Badge tone="neutral">
+            {tr("case.spokenIn")}: {langLabel(data.lang)}
+          </Badge>
+        </div>
         <p className="text-slate-700">{data.transcript}</p>
         <div className="mt-2">
           <SymptomCard
@@ -141,7 +161,14 @@ export function CaseDetail({ id }: { id: string }) {
       {data.prescription ? (
         <div className="flex flex-col gap-3">
           <RxCard items={rxItems} />
-          {rxText && <ListenButton text={rxText} lang={data.lang} />}
+          {rxText && (
+            <>
+              <ListenButton text={rxText} lang={lang} />
+              {lang !== data.lang && (
+                <p className="text-center text-sm text-slate-500">{tr("case.hearMine")}</p>
+              )}
+            </>
+          )}
         </div>
       ) : (
         <Card>

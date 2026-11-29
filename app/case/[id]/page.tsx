@@ -15,7 +15,18 @@ export default function CasePage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="text-slate-600">Loading…</p>}>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-4" aria-busy="true">
+          <div className="h-8 w-2/3 animate-pulse rounded-xl bg-teal-100" />
+          <div className="rounded-2xl border border-teal-100 bg-white p-4">
+            <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
+            <div className="mt-2 h-4 w-5/6 animate-pulse rounded bg-slate-100" />
+          </div>
+          <p className="text-center text-sm text-slate-500">Loading…</p>
+        </div>
+      }
+    >
       <CaseLoader params={params} />
     </Suspense>
   );

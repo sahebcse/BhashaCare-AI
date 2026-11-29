@@ -3,6 +3,7 @@ import {
   LANGS,
   STRINGS,
   t,
+  langLabel,
   symptomLabel,
   followUpText,
   freqLabel,
@@ -76,5 +77,16 @@ describe("i18n dictionaries (6 languages, offline, no keys)", () => {
   it("all LangCodes have speech tags", () => {
     for (const l of LANGS) expect(l.speech).toMatch(/-IN$/);
     expect(CODES).toEqual(["en", "hi", "bn", "mr", "te", "ta"]);
+  });
+
+  it("langLabel names every language natively; cross-language view keys exist", () => {
+    expect(langLabel("hi")).toBe("हिंदी");
+    expect(langLabel("ta")).toBe("தமிழ்");
+    expect(langLabel("xx")).toBe("English");
+    for (const c of CODES) {
+      expect(t(c, "case.spokenIn").length).toBeGreaterThan(2);
+      expect(t(c, "case.hearMine").length).toBeGreaterThan(2);
+      expect(t(c, "doctor.loadFail").length).toBeGreaterThan(5);
+    }
   });
 });

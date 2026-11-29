@@ -21,6 +21,11 @@ export function speechLang(code: string): string {
   return LANGS.find((l) => l.code === code)?.speech ?? "hi-IN";
 }
 
+/** Native display name of a language code ("hi" → "हिंदी"). Falls back to English. */
+export function langLabel(code: string): string {
+  return LANGS.find((l) => l.code === code)?.label ?? "English";
+}
+
 type Dict = Record<string, string>;
 
 const en: Dict = {
@@ -70,6 +75,7 @@ const en: Dict = {
   "doctor.waiting": "waiting",
   "doctor.refresh": "Refresh",
   "doctor.empty": "No cases yet. Create one from the patient screen by speaking.",
+  "doctor.loadFail": "Couldn't reach the server — retrying…",
   "doctor.openHint": "Open a case, then dictate the prescription by voice.",
   "doctor.dictate": "Dictate prescription",
   "doctor.dictateBtn": "Dictate Rx",
@@ -82,6 +88,8 @@ const en: Dict = {
   "doctor.noRx": "No prescription yet — the doctor will write one from the queue.",
   "doctor.severity": "Severity",
   "case.loading": "Loading…",
+  "case.spokenIn": "Spoken in",
+  "case.hearMine": "You hear it in your language",
   "case.notFound": "Case not found.",
   "case.backHome": "← Home",
   "case.status": "Status",
@@ -185,6 +193,7 @@ const hi: Dict = {
   "doctor.waiting": "प्रतीक्षा में",
   "doctor.refresh": "ताज़ा करें",
   "doctor.empty": "अभी कोई केस नहीं है। मरीज़ स्क्रीन से बोलकर नया केस बनाएं।",
+  "doctor.loadFail": "सर्वर से संपर्क नहीं हुआ — दोबारा कोशिश हो रही है…",
   "doctor.openHint": "केस खोलें, फिर नुस्खा बोलकर लिखें।",
   "doctor.dictate": "नुस्खा बोलें",
   "doctor.dictateBtn": "नुस्खा बोलें",
@@ -197,6 +206,8 @@ const hi: Dict = {
   "doctor.noRx": "अभी नुस्खा नहीं बना — डॉक्टर कतार से लिखेंगे।",
   "doctor.severity": "गंभीरता",
   "case.loading": "लोड हो रहा है…",
+  "case.spokenIn": "बोली गई भाषा",
+  "case.hearMine": "आप इसे अपनी भाषा में सुनते हैं",
   "case.notFound": "केस नहीं मिला।",
   "case.backHome": "← होम",
   "case.status": "स्थिति",
@@ -298,6 +309,7 @@ const bn: Dict = {
   "doctor.waiting": "অপেক্ষায়",
   "doctor.refresh": "রিফ্রেশ",
   "doctor.empty": "এখনও কোনো কেস নেই। রোগীর স্ক্রিন থেকে বলে নতুন কেস বানান।",
+  "doctor.loadFail": "সার্ভারে পৌঁছানো যায়নি — আবার চেষ্টা চলছে…",
   "doctor.openHint": "কেস খুলুন, তারপর বলে প্রেসক্রিপশন লিখুন।",
   "doctor.dictate": "প্রেসক্রিপশন বলুন",
   "doctor.dictateBtn": "প্রেসক্রিপশন বলুন",
@@ -310,6 +322,8 @@ const bn: Dict = {
   "doctor.noRx": "এখনও প্রেসক্রিপশন হয়নি — ডাক্তার সারি থেকে লিখবেন।",
   "doctor.severity": "মাত্রা",
   "case.loading": "লোড হচ্ছে…",
+  "case.spokenIn": "বলা ভাষা",
+  "case.hearMine": "আপনি এটি আপনার ভাষায় শুনছেন",
   "case.notFound": "কেস পাওয়া যায়নি।",
   "case.backHome": "← হোম",
   "case.status": "অবস্থা",
@@ -411,6 +425,7 @@ const mr: Dict = {
   "doctor.waiting": "प्रतीक्षेत",
   "doctor.refresh": "रिफ्रेश",
   "doctor.empty": "अजून कोणतीही केस नाही। रुग्ण स्क्रीनवरून बोलून नवीन केस बनवा।",
+  "doctor.loadFail": "सर्व्हरशी संपर्क झाला नाही — पुन्हा प्रयत्न सुरू आहे…",
   "doctor.openHint": "केस उघडा, मग बोलून प्रिस्क्रिप्शन लिहा।",
   "doctor.dictate": "प्रिस्क्रिप्शन बोला",
   "doctor.dictateBtn": "प्रिस्क्रिप्शन बोला",
@@ -423,6 +438,8 @@ const mr: Dict = {
   "doctor.noRx": "अजून प्रिस्क्रिप्शन नाही — डॉक्टर रांगेतून लिहितील।",
   "doctor.severity": "तीव्रता",
   "case.loading": "लोड होत आहे…",
+  "case.spokenIn": "बोललेली भाषा",
+  "case.hearMine": "तुम्ही ते तुमच्या भाषेत ऐकता",
   "case.notFound": "केस सापडली नाही।",
   "case.backHome": "← होम",
   "case.status": "स्थिती",
@@ -524,6 +541,7 @@ const te: Dict = {
   "doctor.waiting": "వేచి ఉంది",
   "doctor.refresh": "రిఫ్రెష్",
   "doctor.empty": "ఇంకా కేసులు లేవు। రోగి స్క్రీన్ నుండి మాట్లాడి కొత్త కేసు సృష్టించండి।",
+  "doctor.loadFail": "సర్వర్‌ను చేరుకోలేకపోయింది — మళ్లీ ప్రయత్నిస్తోంది…",
   "doctor.openHint": "కేసు తెరిచి, మాట్లాడి ప్రిస్క్రిప్షన్ రాయండి।",
   "doctor.dictate": "ప్రిస్క్రిప్షన్ చెప్పండి",
   "doctor.dictateBtn": "ప్రిస్క్రిప్షన్ చెప్పండి",
@@ -536,6 +554,8 @@ const te: Dict = {
   "doctor.noRx": "ఇంకా ప్రిస్క్రిప్షన్ లేదు — డాక్టర్ క్యూ నుండి రాస్తారు।",
   "doctor.severity": "తీవ్రత",
   "case.loading": "లోడ్ అవుతోంది…",
+  "case.spokenIn": "మాట్లాడిన భాష",
+  "case.hearMine": "మీరు దీన్ని మీ భాషలో వింటారు",
   "case.notFound": "కేసు కనబడలేదు।",
   "case.backHome": "← హోమ్",
   "case.status": "స్థితి",
@@ -637,6 +657,7 @@ const ta: Dict = {
   "doctor.waiting": "காத்திருக்கிறது",
   "doctor.refresh": "புதுப்பி",
   "doctor.empty": "இன்னும் வழக்குகள் இல்லை। நோயாளி திரையிலிருந்து பேசி புதிய வழக்கை உருவாக்குங்கள்।",
+  "doctor.loadFail": "சேவையகத்தை அடைய முடியவில்லை — மீண்டும் முயற்சிக்கிறது…",
   "doctor.openHint": "வழக்கைத் திறந்து, பேசி மருந்துச்சீட்டு எழுதுங்கள்।",
   "doctor.dictate": "மருந்துச்சீட்டைச் சொல்லுங்கள்",
   "doctor.dictateBtn": "மருந்துச்சீட்டைச் சொல்லுங்கள்",
@@ -649,6 +670,8 @@ const ta: Dict = {
   "doctor.noRx": "இன்னும் மருந்துச்சீட்டு இல்லை — மருத்துவர் வரிசையிலிருந்து எழுதுவார்।",
   "doctor.severity": "தீவிரம்",
   "case.loading": "ஏற்றுகிறது…",
+  "case.spokenIn": "பேசிய மொழி",
+  "case.hearMine": "இதை உங்கள் மொழியில் கேட்கிறீர்கள்",
   "case.notFound": "வழக்கு கிடைக்கவில்லை।",
   "case.backHome": "← முகப்பு",
   "case.status": "நிலை",

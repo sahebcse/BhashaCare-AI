@@ -50,30 +50,51 @@ export default function DoctorPage() {
   const [rx, setRx] = useState<{ items: DoseItem[]; instructionsHi: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const stopRef = useRef<(() => void) | null>(null);
+  const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     const res = await fetch("/api/cases?status=queued");
     if (res.ok) {
       const data: QueueCase[] = await res.json();
       setQueue(data);
       setSelected((s) => (s ? (data.find((c) => c.id === s.id) ?? null) : null));
+    } else {
+      setLoadFailed(true);
     }
   }, []);
 
   useEffect(() => {
     if (!ready || !canAccessDoctor(user)) return;
     let cancelled = false;
-    fetch("/api/cases?status=queued")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data: QueueCase[]) => {
-        if (cancelled) return;
-        setQueue(data);
-        setSelected((s) => (s ? (data.find((c) => c.id === s.id) ?? null) : null));
-      })
-      .catch(() => {});
+    let retried = false;
+    const attempt = () => {
+      fetch("/api/cases?status=queued")
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("queue fetch failed"))))
+        .then((data: QueueCase[]) => {
+          if (cancelled) return;
+          setQueue(data);
+          setLoadFailed(false);
+          setSelected((s) => (s ? (data.find((c) => c.id === s.id) ?? null) : null));
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (!retried) {
+            // Cold serverless instance or session race: one automatic retry,
+            // then surface the error instead of a misleading empty queue.
+            retried = true;
+            retryRef.current = setTimeout(attempt, 1500);
+          } else {
+            setLoadFailed(true);
+          }
+        });
+    };
+    attempt();
     return () => {
       cancelled = true;
+      if (retryRef.current) clearTimeout(retryRef.current);
     };
   }, [ready, user]);
 
@@ -190,7 +211,18 @@ export default function DoctorPage() {
 
       <p className="text-sm text-slate-500">{tr("doctor.openHint")}</p>
 
-      {visible.length === 0 && (
+      {loadFailed && (
+        <Card>
+          <p className="text-center text-red-700">{tr("doctor.loadFail")}</p>
+          <div className="mt-2 flex justify-center">
+            <Button variant="ghost" onClick={() => void load()}>
+              {tr("doctor.refresh")}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {!loadFailed && visible.length === 0 && (
         <Card>
           <p className="text-slate-600">{tr("doctor.empty")}</p>
         </Card>

@@ -15,8 +15,7 @@ describe("SymptomCard", () => {
         followUpQ="क्या खांसी है?"
       />
     );
-    expect(screen.getByText("बुखार")).toBeTruthy();
-    expect(screen.getByText(/Fever/)).toBeTruthy();
+    expect(screen.getAllByText(/Fever/).length).toBeGreaterThan(0);
     expect(screen.getByText(/क्या खांसी है/)).toBeTruthy();
   });
 
@@ -24,18 +23,18 @@ describe("SymptomCard", () => {
     render(
       <SymptomCard symptoms={[]} severity="LOW" durationDays={null} followUpQ="फिर बोलें?" />
     );
-    expect(screen.getByText(/कोई लक्षण नहीं/)).toBeTruthy();
+    expect(screen.getByText(/No symptom recognised/)).toBeTruthy();
   });
 });
 
 describe("KeyBadge", () => {
-  it("shows offline Hindi badge when keyless", () => {
+  it("shows offline English badge when keyless (default language is English)", () => {
     render(
       <KeyBadge
         flags={{ stt: "browser", llm: "local", wisprConfigured: false, llmConfigured: false }}
       />
     );
-    expect(screen.getByText(/ऑफ़लाइन मोड/)).toBeTruthy();
+    expect(screen.getByText(/Offline mode/)).toBeTruthy();
   });
 
   it("shows Wispr badge when wispr-backed", () => {
