@@ -57,11 +57,12 @@ def footer(slide, n):
     p.alignment = PP_ALIGN.RIGHT
 
 
-def header(slide, kicker, title, left=Inches(0.6), top=Inches(0.35), width=Inches(7.6)):
+def header(slide, kicker, title, left=Inches(0.6), top=Inches(0.35), width=Inches(7.6),
+           kicker_size=13):
     box = slide.shapes.add_textbox(left, top, width, Inches(0.4))
     p = box.text_frame.paragraphs[0]
     p.text = kicker
-    p.font.size = Pt(13)
+    p.font.size = Pt(kicker_size)
     p.font.bold = True
     p.font.color.rgb = AMBER
     p.font.name = "Calibri"
@@ -225,32 +226,34 @@ def s2_problem(prs):
         q.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
         q.font.name = "Calibri"
     bullets(slide, Inches(0.6), y + Inches(2.9), Inches(12), Inches(1.5), [
-        ("City telemedicine assumes typing, English, and 4G. In these villages, all three assumptions fail — every single day.", True),
+        ("City telemedicine assumes typing, English, and 5G. In these villages, all three assumptions fail — every single day.", True),
     ], size=19, color=TEAL_DARK)
     footer(slide, 2)
 
 
 def s3_users(prs):
     slide = base_slide(prs)
-    y = header(slide, "WHO WE SERVE", "Three users. One common language: speech.",
-               width=Inches(12))
+    y = header(slide, "WHO WE SERVE — 3 TYPES OF USERS",
+               "Three users. One common language: speech (language-agnostic).",
+               width=Inches(12), kicker_size=16)
     users = [
         ("PATIENT — Meena Devi, 62",
          ["Speaks Hindi, cannot type.",
-          "Describes symptoms by voice,",
-          "hears her dosage — never reads a form."]),
+          "Describes symptoms by voice, hears her dosage — never reads a form.",
+          "Speaks whatever language she wants; hears the doctor in her own."]),
         ("DOCTOR — Dr. Sharma",
          ["40+ patients a day.",
-          "Dictates prescriptions hands-free",
-          "instead of typing notes."]),
+          "Dictates prescriptions hands-free instead of typing notes.",
+          "Speaks his language; each patient hears him in theirs."]),
         ("HELPER — ASHA worker",
-         ["The community health link.",
-          "Sees the queue, follows up",
-          "on serious cases."]),
+         ["Helps patients procure medicines; liaises with doctors for extra help",
+          "and cross-village medical arrangements.",
+          "Follows up with patients and doctors on priority, frequent-review cases.",
+          "Everyone speaks their own language — language dependency ends."]),
     ]
     for i, (title, body) in enumerate(users):
         card(slide, Inches(0.6) + i * Inches(4.05), y,
-             Inches(3.75), Inches(3.4), title, body)
+             Inches(3.75), Inches(3.9), title, body, body_size=14)
     footer(slide, 3)
 
 
@@ -298,13 +301,15 @@ def s5_features(prs):
     slide = base_slide(prs)
     y = header(slide, "WHAT IT DOES", "A clinic that fits in a voice.",
                width=Inches(12))
-    card(slide, Inches(0.6), y, Inches(5.85), Inches(3.6), "For the patient", [
-        "Voice triage in 6 languages (Hindi, Bengali, Tamil, Telugu, Marathi + English)",
+    card(slide, Inches(0.6), y, Inches(5.85), Inches(3.9), "For the patient", [
+        "Voice triage in 6 languages (Hindi, Bengali, Tamil, Telugu,",
+        "Marathi + English) — trial-tested for the hackathon,",
+        "extensible to any number of languages at launch",
         "Spoken follow-up questions — the app talks back",
         "Audio prescription playback — tap Listen, hear the dosage",
         "Red-flag symptoms trigger an urgent-clinic banner",
     ])
-    card(slide, Inches(6.85), y, Inches(5.85), Inches(3.6), "For the doctor & system", [
+    card(slide, Inches(6.85), y, Inches(5.85), Inches(3.9), "For the doctor & system", [
         "Voice-to-Rx: dictate dosage, get a structured prescription card",
         "Doctor queue with case assignment & transfer",
         "Confidence gate — weak audio re-asks, never guesses",
@@ -313,27 +318,69 @@ def s5_features(prs):
     footer(slide, 5)
 
 
+AMBER_TINT = RGBColor(0xFE, 0xF3, 0xC7)
+
+
 def s6_how(prs):
     slide = base_slide(prs)
-    y = header(slide, "HOW IT WORKS", "One service. Zero keys. Zero excuses.",
+    y = header(slide, "HOW IT WORKS", "The stack behind the voice.",
                width=Inches(12))
-    parts = [
-        ("One service", ["Single Next.js service + embedded DB —",
-                         "one `docker compose up`, one port,",
-                         "boots with no .env and no keys."]),
-        ("Voice in", ["Browser speech recognition (hi-IN / en-IN),",
-                      "interim transcripts, 1.5-second silence rule,",
-                      "Hinglish-tuned."]),
-        ("Voice out + understanding", ["Hindi speech synthesis, adjustable rate.",
-                                       "Local symptom parser — deterministic,",
-                                       "fully offline."]),
-        ("Wispr upgrade path", ["Wispr Flow Voice Interface (100+ languages),",
-                                "key kept on the server. Without keys:",
-                                "“key not set” badge, app keeps working."]),
+    # LEFT 50%: the tech stack as four mini-cards
+    stack = [
+        ("App + API", ["Next.js 16 · React 19 · TypeScript —",
+                       "patient, doctor and API routes in one service."]),
+        ("Voice in", ["Browser speech recognition (hi-IN / en-IN) ·",
+                      "interim transcripts · 1.5 s silence rule."]),
+        ("Voice out + brain", ["Hindi speech synthesis, adjustable rate ·",
+                               "local Hinglish parser — deterministic, offline."]),
+        ("Data + deploy", ["Embedded node:sqlite · one `docker compose up` ·",
+                           "boots with no .env and no keys."]),
     ]
-    for i, (title, body) in enumerate(parts):
-        card(slide, Inches(0.6) + (i % 2) * Inches(6.15), y + (i // 2) * Inches(1.9),
-             Inches(5.85), Inches(1.7), title, body, title_size=18, body_size=14)
+    for i, (title, body) in enumerate(stack):
+        card(slide, Inches(0.6) + (i % 2) * Inches(2.95), y + (i // 2) * Inches(2.0),
+             Inches(2.8), Inches(1.8), title, body, title_size=16, body_size=12.5)
+    # RIGHT 50%: sponsor panel — Wispr Flow Voice Interface in detail
+    px, pw = Inches(6.85), Inches(5.85)
+    panel = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, px, y, pw, Inches(3.9))
+    panel.fill.solid()
+    panel.fill.fore_color.rgb = AMBER_TINT
+    panel.line.color.rgb = AMBER
+    panel.line.width = Pt(2)
+    # logo on a white card
+    logo_card = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, px + Inches(0.3), y + Inches(0.25),
+        pw - Inches(0.6), Inches(0.95))
+    logo_card.fill.solid()
+    logo_card.fill.fore_color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    logo_card.line.fill.background()
+    logo_w = Inches(3.6)  # logo art is ~4:1; height follows proportionally
+    slide.shapes.add_picture(os.path.join(ASSETS, "wispr-logo.png"),
+                             px + (pw - logo_w) / 2, y + Inches(0.3),
+                             width=logo_w)
+    t = slide.shapes.add_textbox(px + Inches(0.3), y + Inches(1.35),
+                                 pw - Inches(0.6), Inches(2.4))
+    tf = t.text_frame
+    tf.word_wrap = True
+    head = tf.paragraphs[0]
+    head.text = "Wispr Flow Voice Interface — our voice upgrade"
+    head.font.size = Pt(16)
+    head.font.bold = True
+    head.font.color.rgb = TEAL_DARK
+    head.font.name = "Calibri"
+    head.space_after = Pt(6)
+    for line in [
+        "Sponsor-grade STT: 100+ languages, filler-word cleanup, code-mix ready.",
+        "REST transcription runs server-side — the API key never reaches the browser.",
+        "Auto-selected via /api/flags; the browser path is the instant fallback.",
+        "POST /api/transcribe → {transcript, confidence} → symptom parser.",
+    ]:
+        q = tf.add_paragraph()
+        q.text = "•  " + line
+        q.font.size = Pt(13.5)
+        q.font.color.rgb = INK
+        q.font.name = "Calibri"
+        q.space_after = Pt(4)
     footer(slide, 6)
 
 
@@ -343,7 +390,7 @@ def s7_mountains(prs):
                width=Inches(12))
     feats = [
         ("Patchy-network first", ["Text-first payloads that complete", "on sub-3G; voice-note fallback", "on the Round 3 roadmap."]),
-        ("Offline by default", ["6 languages and a local parser —", "no API key, no cloud needed", "for the core loop."]),
+        ("Offline by default", ["6 languages trial-tested, local parser —", "no API key, no cloud needed.", "Extensible to any language at launch."]),
         ("Zero typing", ["One big mic, spoken confirmations,", "audio playback. If you can talk,", "you can use it."]),
         ("Human-verified", ["Patient confirms by voice, doctor", "closes every case. The app never", "auto-diagnoses."]),
     ]
@@ -420,13 +467,14 @@ def s10_ask(prs):
     caption(slide, "Sandakphu ridge, Jan 2026 — where this began",
             photo_left, SW - photo_left - Inches(0.2))
     y = header(slide, "GO-TO-MARKET + THE ASK", "From one trail\nto 2–3 districts.")
-    bullets(slide, Inches(0.6), y, Inches(6.3), Inches(4.5), [
+    bullets(slide, Inches(0.6), y, Inches(6.3), Inches(4.7), [
         ("Beachhead: ASHA workers + PHCs — they own patient trust.", False),
         ("Motion: 60-second speak-and-see demo camps, NGO drives.", False),
         ("Free for patients; per-clinic SaaS; NHM alignment for scale.", False),
         ("Round 3: SOS voice trigger, offline voice notes, reminders.", False),
+        ("With the right encouragement and support, this hackathon project becomes a real startup — care for lakhs of Indians: a healthier generation, medical relief for the elderly and the needy, real treatment in their comfort zone, with ease of access to actual health.", True),
         ("Quality healthcare, as natural as talking to a trusted family doctor.", True),
-    ], size=16)
+    ], size=15)
     footer(slide, 10)
 
 
