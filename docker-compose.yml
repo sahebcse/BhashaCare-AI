@@ -12,7 +12,8 @@ services:
     environment:
       # All optional — app works when every one is unset (offline/keyless mode).
       - STT_PROVIDER=${STT_PROVIDER:-browser}
-      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - WISPR_API_URL=${WISPR_API_URL:-}
+      - WISPR_API_KEY=${WISPR_API_KEY:-}
       - LLM_API_KEY=${LLM_API_KEY:-}
       - SQLITE_PATH=/app/data/bhasha.db
     healthcheck:

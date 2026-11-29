@@ -40,7 +40,7 @@ npm run dev       # http://localhost:3000
 
 | Var | Enables | Without it |
 |---|---|---|
-| `STT_PROVIDER=sarvam` + `SARVAM_API_KEY` | server STT | browser voice, “key not set” badge |
+| `STT_PROVIDER=wispr` + `WISPR_API_URL`/`WISPR_API_KEY` | Wispr Flow server STT | browser voice, “key not set” badge |
 | `LLM_API_KEY` | LLM entity extract | local Hinglish parser |
 
 ## Troubleshooting

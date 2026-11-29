@@ -10,7 +10,7 @@ export function getActiveStt(): Promise<SttMode> {
   if (!flagsInflight) {
     flagsInflight = fetch("/api/flags")
       .then((r) => (r.ok ? r.json() : null))
-      .then((f) => (f?.stt === "wispr" || f?.stt === "sarvam" ? (f.stt as SttMode) : "browser"))
+      .then((f) => (f?.stt === "wispr" ? "wispr" : "browser") as SttMode)
       .catch(() => "browser" as SttMode)
       .then((m) => {
         cachedStt = m;

@@ -26,7 +26,7 @@ One DB, one Case graph:
 
 Third-party deps (all optional, all with local fallback — deck must list cost/availability risk):
 - **Voice in (default):** browser `SpeechRecognition` (`hi-IN`/`en-IN`) — free, no key.
-- **Voice in (upgrade):** Sarvam AI STT / Whisper behind `STT_PROVIDER` + `*_API_KEY` — if missing → browser path + "key not set" badge.
+- **Voice in (upgrade):** Wispr Flow Voice Interface API behind `STT_PROVIDER=wispr` + `WISPR_API_URL`/`WISPR_API_KEY` — if missing → browser path + "key not set" badge.
 - **Voice out:** `speechSynthesis` (`hi-IN`) — free, no key.
 - **Structuring:** `lib/parse-hinglish.ts` local parser (default) → optional LLM (`LLM_API_KEY`) for entity extract; missing key → local parser, demo never breaks.
 
@@ -150,7 +150,7 @@ Implementation: `lib/mock-users.ts` + `MockUserBar` (localStorage `bhasha-user`)
 - Severity: red flags (chest pain, unconscious, bleeding, accident, saans nahi) → HIGH + SOS-style banner (routes to "call nearest clinic" note — full SOS is Round 3).
 - Dosage (doctor side): "Paracetamol 650 subah shaam 3 din" → `{name, dose, freqHi, days}`.
 
-**`lib/providers.ts`:** reads `STT_PROVIDER`, `SARVAM_API_KEY`, `LLM_API_KEY`; `/api/flags` exposes `{stt:'browser'|'sarvam', llm:'local'|'key-backed'}`; UI `KeyBadge` shows "key not set — using offline mode" whenever keyless (this is a *feature* for judges).
+**`lib/providers.ts`:** reads `STT_PROVIDER`, `WISPR_API_URL`, `WISPR_API_KEY`, `LLM_API_KEY`; `/api/flags` exposes `{stt:'browser'|'wispr', llm:'local'|'key-backed'}`; UI `KeyBadge` shows "key not set — using offline mode" whenever keyless (this is a *feature* for judges).
 
 ---
 

@@ -36,7 +36,7 @@ no network). Voice recognition + TTS use the matching `*-IN` voice.
 “haan/na” confirm → `POST /api/cases` → `/doctor` queue → dictate Rx →
 `POST /api/prescribe` → `/case/[id]` → **Listen** (Hindi TTS).
 
-Key-gated upgrades (all optional): `STT_PROVIDER=sarvam` + `SARVAM_API_KEY`,
+Key-gated upgrades (all optional): `STT_PROVIDER=wispr` + `WISPR_API_URL`/`WISPR_API_KEY`,
 `LLM_API_KEY`. Unset → offline mode with "key not set" badge. See `.env.example`.
 
 ## Connect Wispr Flow (audio → text)
