@@ -20,7 +20,8 @@ npx hyperframes@latest preview
 | 2–7 | `face-ch1…ch6.mp4` — your face per chapter | chapter windows (drag freely) |
 | 8–13 | `audio/ch1…ch6.m4a` — your voice per chapter | same windows as its face box |
 
-Chapter windows: ch1 5.5s · ch2 30s · ch3 55.0s · ch4 77.4s · ch5 102.5s · ch6 113.1s.
+Chapter windows: ch1 5.5s · ch2 30s · ch3 55s · ch4 77.4s (check Studio — you moved it) ·
+ch5 102.5s · ch6 131.25s (moved) · ch7 148.3s → 171.8 (closing message, appended).
 
 ## What you can do in Studio
 

@@ -54,6 +54,7 @@ videos/hyperframes-bhasha/renders/*
 videos/hyperframes-bhasha/node_modules
 videos/hyperframes-bhasha/.hyperframes
 videos/hyperframes-bhasha/.waveform-cache
+videos/hyperframes-bhasha/.thumbnails
 !videos/hyperframes-bhasha/*.html
 !videos/hyperframes-bhasha/*.json
 !videos/hyperframes-bhasha/*.md
