@@ -28,7 +28,7 @@ SEG = os.path.join(V, "assets", "finalsegs")
 
 BASE = os.path.join(V, "BhashaCare-demo-3min.mp4")
 FACE = os.path.join(V, "voiceover-recording.mp4")
-OUT = os.path.join(V, "BhashaCare-demo-final.mp4")
+OUT = os.path.join(V, "BhashaCare-demo-final-v2.mp4")
 
 # (chapter, face_start, face_dur, demo_start)
 PLAN = [
@@ -71,11 +71,16 @@ def main():
     for i, (cid, _ss, dur, start) in enumerate(PLAN):
         v_in = f"[{i + 1}:v]"
         ov = f"ov{i}"
-        fc += (f";{v_in}scale={ov_w}:{ov_h},drawbox=x=0:y=0:w={ov_w}:h={ov_h}:"
+        # setpts: shift the clipping so its frames arrive DURING its window.
+        # (Without this, overlay consumes secondary frames from t=0 and the
+        # stream is exhausted before enable turns on — the V1 frozen-face bug.)
+        fc += (f";{v_in}setpts=PTS+{start}/TB,scale={ov_w}:{ov_h},drawbox=x=0:y=0:w={ov_w}:h={ov_h}:"
                f"c=white:t=5[{ov}]")
         end = start + dur
+        # eof_action=pass: once the clipping ends, the main passes through
+        # untouched (default 'repeat' freezes the last face frame on screen).
         fc += (f";[{last}][{ov}]overlay=W-w-{mx}:H-h-{my}"
-               f":enable='between(t,{start},{end})'[m{i}]")
+               f":enable='between(t,{start},{end})':eof_action=pass[m{i}]")
         last = f"m{i}"
     # 3. audio: user's voice only, delayed to demo windows
     for i, (cid, _ss, dur, start) in enumerate(PLAN):
