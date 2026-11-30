@@ -47,6 +47,7 @@ __pycache__/
 videos/*
 !videos/script.md
 !videos/*.srt
+!videos/voiceover-*.md
 
 # typescript
 *.tsbuildinfo
