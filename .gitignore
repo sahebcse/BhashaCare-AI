@@ -48,6 +48,13 @@ videos/*
 !videos/script.md
 !videos/*.srt
 !videos/voiceover-*.md
+!videos/hyperframes-bhasha/
+videos/hyperframes-bhasha/assets/*
+videos/hyperframes-bhasha/renders/*
+videos/hyperframes-bhasha/node_modules
+!videos/hyperframes-bhasha/*.html
+!videos/hyperframes-bhasha/*.json
+!videos/hyperframes-bhasha/*.md
 
 # typescript
 *.tsbuildinfo
