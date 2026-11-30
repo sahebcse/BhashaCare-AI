@@ -17,14 +17,16 @@ npx hyperframes@latest preview
 | Track | Content | Placed at |
 |---|---|---|
 | 0 | `base-3min.mp4` — full demo, muted | 0 → 180s (don't move) |
-| 1 | `voice-final.m4a` — your voice, full length | 0 → 180s (locked; see note) |
 | 2–7 | `face-ch1…ch6.mp4` — your face per chapter | chapter windows (drag freely) |
+| 8–13 | `audio/ch1…ch6.m4a` — your voice per chapter | same windows as its face box |
 
 Chapter windows: ch1 5.5s · ch2 30s · ch3 55.0s · ch4 77.4s · ch5 102.5s · ch6 113.1s.
 
 ## What you can do in Studio
 
 - Drag a face clip left/right to retime it, or to another row
+- **Drag its matching voice row (8–13) along with it** — face + voice travel
+  as a pair (ch1 = tracks 2+8, ch2 = 3+9, … ch6 = 7+13)
 - Drag the **right** handle to trim its end; drag the **left** handle of a
   face clip to front-trim into the source (`data-media-start` updates)
 - Render when happy: `npx hyperframes@latest render -o renders/final.mp4 --fps 30`
@@ -33,9 +35,8 @@ Chapter windows: ch1 5.5s · ch2 30s · ch3 55.0s · ch4 77.4s · ch5 102.5s · 
 
 - No splitting clips mid-source, no undo — duplicate the project folder before
   big experiments
-- Audio is ONE locked track: if you move a face clip, its voice won't follow
-  automatically. Tell me the new timestamps and I'll re-cut the audio in one
-  command (`scripts/assemble-final.py` logic, ~2 min)
+- Each chapter's voice is its own file on its own track, so moving a pair
+  keeps sync. If you change a chapter's length, trim the mate to match.
 
 ## Files
 

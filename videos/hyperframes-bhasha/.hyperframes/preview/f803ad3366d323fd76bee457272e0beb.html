@@ -1,0 +1,122 @@
+727bf507f70920d40592412b36a31afb793bf3052caaa675cbe3954a22ab7df4
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+<script data-hf-media-codec-map>window.__HF_MEDIA_SOURCE_FACTS__={"/assets/base-3min.mp4":{"width":1920,"height":1080,"bitDepth":8,"bitrate":2682843,"frameRate":30,"variableFrameRate":false,"codec":"h264"},"/assets/face-ch1.mp4":{"width":1920,"height":1080,"bitDepth":8,"bitrate":11122658,"frameRate":30,"variableFrameRate":false,"codec":"h264"},"/assets/face-ch2.mp4":{"width":1920,"height":1080,"bitDepth":8,"bitrate":12025910,"frameRate":30,"variableFrameRate":false,"codec":"h264"},"/assets/face-ch3.mp4":{"width":1920,"height":1080,"bitDepth":8,"bitrate":12397156,"frameRate":30,"variableFrameRate":false,"codec":"h264"},"/assets/face-ch4.mp4":{"width":1920,"height":1080,"bitDepth":8,"bitrate":12405734,"frameRate":30,"variableFrameRate":false,"codec":"h264"},"/assets/face-ch5.mp4":{"width":1920,"height":1080,"bitDepth":8,"bitrate":12160705,"frameRate":30,"variableFrameRate":false,"codec":"h264"},"/assets/face-ch6.mp4":{"width":1920,"height":1080,"bitDepth":8,"bitrate":12630032,"frameRate":30,"variableFrameRate":false,"codec":"h264"}};</script><script data-hf-gsap-fallback>
+(function(){
+  var cdnBase="/api/vendor/npm/gsap@3.15.0/dist/";
+  var loaded={};
+  function loadFallback(file){
+    if(loaded[file])return loaded[file];
+    return loaded[file]=new Promise(function(ok,fail){
+      var s=document.createElement("script");
+      s.src=cdnBase+file;s.hfGsapFallback=true;s.onload=ok;s.onerror=fail;
+      document.head.appendChild(s);
+    });
+  }
+  document.addEventListener("error",function(e){
+    var t=e.target;
+    if(!t||t.tagName!=="SCRIPT"||!t.src||t.hfGsapFallback||(t.hasAttribute&&t.hasAttribute("data-hf-gsap-plugin")))return;
+    var m=t.src.match(/gsap[^/]*\/dist\/(.+\.js)/);
+    if(m)loadFallback(m[1]).catch(function(){
+      reportError(new Error("GSAP could not load from "+t.src+" or "+cdnBase+m[1]+", so this preview's animations will not play."));
+    });
+  },true);
+})();
+</script>
+<meta name="hyperframes-gsap-base-url" content="/api/vendor/npm"><meta name="hf-no-path-tween">
+<meta name="hyperframes-studio-preview"><script>(function(){var seen=window.__hfPreviewErrors=[],kinds=window.__hfPreviewErrorKinds=[],known={SyntaxError:1,TypeError:1,ReferenceError:1,RangeError:1},runtime="/api/runtime.js";
+addEventListener("error",function(e){var message=e.message||String(e);seen.push(message);
+if(!document.querySelector('meta[name="hyperframes-preview-for-another-site"]'))try{parent.postMessage({source:"hf-preview",type:"preview-error",message:message},"*")}catch(_){}
+var name=e.error&&e.error.constructor&&e.error.constructor.name,path="";
+try{var url=e.filename&&new URL(e.filename,window.location.href);if(url&&url.origin===window.location.origin)path=url.pathname}catch(_){}
+kinds.push({name:known[name]===1?name:"other",origin:!path?"unknown":path===runtime?"runtime":path.indexOf("/api/projects/")===0?"project":"studio"})});})();</script>
+<script data-hyperframes-preview-runtime="1" src="/api/runtime.js"></script>
+<base href="/api/projects/hyperframes-bhasha/preview/">
+<script type="importmap">{"imports":{"/":"/api/projects/hyperframes-bhasha/preview/","/api/projects/hyperframes-bhasha/preview/":"/api/projects/hyperframes-bhasha/preview/"}}</script><style data-hyperframes-text-rendering="true">html,body,*{text-rendering:geometricPrecision}</style><script data-hf-after-fonts-fallback="">document.addEventListener("DOMContentLoaded", function () {
+  if (window.__hfAfterFontsClaimed) return;
+  var T = "text/hf-after-fonts";
+  var all = [].slice.call(document.querySelectorAll('script[type="text/hf-after-fonts"], script[type="text/hf-after-fonts+module"]'));
+  if (!all.length) return;
+  console.warn("[hyperframes] the runtime has no web-font gate; composition scripts run without waiting for fonts");
+  var late = function (el) { return el.type !== T || el.matches('[defer][src], [defer][data-hf-inlined-src]'); };
+  var queue = all.filter(function (el) { return !late(el); }).concat(all.filter(late));
+  (function next() {
+    var el = queue.shift();
+    if (!el) return;
+    var s = document.createElement("script");
+    for (var i = 0; i < el.attributes.length; i++) s.setAttribute(el.attributes[i].name, el.attributes[i].value);
+    if (el.type === T) s.removeAttribute("type"); else s.type = "module";
+    s.async = el.hasAttribute("async");
+    s.text = el.text;
+    var waits = s.type !== "module" && s.hasAttribute("src") && !s.async && !s.noModule;
+    if (waits) { s.addEventListener("load", next); s.addEventListener("error", next); }
+    el.replaceWith(s);
+    if (!waits) next();
+  })();
+});
+//# sourceURL=hyperframes://after-fonts-fallback</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=1920, height=1080">
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #000;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        margin: 0; width: 1920px; height: 1080px;
+        overflow: hidden; background: var(--ground);
+      }
+      #root { position: relative; width: 100%; height: 100%; }
+      #root video.stage {
+        position: absolute; inset: 0;
+        width: 1920px; height: 1080px; object-fit: cover;
+      }
+      /* Face box: bottom-right PiP. Edit geometry here if you want it elsewhere;
+         timeline placement is done in Studio via the clip rows. */
+      #root video.facebox {
+        position: absolute;
+        right: 40px; bottom: 40px;
+        width: 480px; height: 270px; object-fit: cover;
+        border: 5px solid #ffffff;
+      }
+    </style>
+  
+<meta name="hyperframes-project-signature" content="045260d905375f615a178c44">
+</head>
+  <body>
+    <div data-hf-id="hf-plbr" id="root" data-composition-id="main" data-start="0" data-duration="180" data-width="1920" data-height="1080">
+      <!-- Track 0 · background: full 3-min demo (muted, audio lives on track 1) -->
+      <video data-hf-render-id="base-video" data-hf-id="hf-0pq4" id="base-video" class="stage clip" data-start="0" data-duration="180" data-media-start="0" data-track-index="0" muted playsinline preload="auto" src="assets/base-3min.mp4" data-end="180" data-has-audio="false"></video>
+
+      <!-- Track 1 baseline removed: each chapter carries its own voice clip
+           (tracks 8-13) so audio travels WITH its face box when dragged. -->
+      <!-- Face + voice move together: each chapter is a video row (2-7) and
+           its matching voice row (8-13) at the same window. Drag both rows
+           to retime a chapter; trim the right handles to match. -->
+      <!-- Tracks 2-7 · face clippings, pre-placed at chapter windows.
+           Drag horizontally / between rows / trim right handle in Studio. -->
+      <video data-hf-render-id="face-ch1" data-hf-id="hf-d0zz" id="face-ch1" class="facebox clip" data-start="5.5" data-duration="22" data-media-start="0" data-track-index="2" muted playsinline preload="auto" src="assets/face-ch1.mp4" data-end="27.5" data-has-audio="false"></video>
+      <video data-hf-render-id="face-ch2" data-hf-id="hf-9w63" id="face-ch2" class="facebox clip" data-start="30" data-duration="22" data-media-start="0" data-track-index="3" muted playsinline preload="auto" src="assets/face-ch2.mp4" data-end="52" data-has-audio="false"></video>
+      <video data-hf-render-id="face-ch3" data-hf-id="hf-6baz" id="face-ch3" class="facebox clip" data-start="55.037" data-duration="13" data-media-start="0" data-track-index="4" muted playsinline preload="auto" src="assets/face-ch3.mp4" data-end="68.037" data-has-audio="false"></video>
+      <video data-hf-render-id="face-ch4" data-hf-id="hf-m9xi" id="face-ch4" class="facebox clip" data-start="77.437" data-duration="13" data-media-start="0" data-track-index="5" muted playsinline preload="auto" src="assets/face-ch4.mp4" data-end="90.437" data-has-audio="false"></video>
+      <video data-hf-render-id="face-ch5" data-hf-id="hf-xpit" id="face-ch5" class="facebox clip" data-start="102.47" data-duration="6" data-media-start="0" data-track-index="6" muted playsinline preload="auto" src="assets/face-ch5.mp4" data-end="108.47" data-has-audio="false"></video>
+      <video data-hf-render-id="face-ch6" data-hf-id="hf-tcqt" id="face-ch6" class="facebox clip" data-start="113.129" data-duration="17" data-media-start="0" data-track-index="7" muted playsinline preload="auto" src="assets/face-ch6.mp4" data-end="130.12900000000002" data-has-audio="false"></video>
+
+      <!-- Tracks 8-13 · per-chapter voice, one file per chapter (never the
+           same src twice — avoids the multi-audio echo trap). Each window
+           matches its face box above; move both rows together. -->
+      <audio data-hf-render-id="voice-ch1" data-hf-id="hf-rn0l" id="voice-ch1" class="clip" data-start="5.5" data-duration="22" data-track-index="8" preload="auto" src="assets/audio/ch1.m4a" data-end="27.5"></audio>
+      <audio data-hf-render-id="voice-ch2" data-hf-id="hf-a9yn" id="voice-ch2" class="clip" data-start="30" data-duration="22" data-track-index="9" preload="auto" src="assets/audio/ch2.m4a" data-end="52"></audio>
+      <audio data-hf-render-id="voice-ch3" data-hf-id="hf-6vp4" id="voice-ch3" class="clip" data-start="55.037" data-duration="13" data-track-index="10" preload="auto" src="assets/audio/ch3.m4a" data-end="68.037"></audio>
+      <audio data-hf-render-id="voice-ch4" data-hf-id="hf-ekh3" id="voice-ch4" class="clip" data-start="77.437" data-duration="13" data-track-index="11" preload="auto" src="assets/audio/ch4.m4a" data-end="90.437"></audio>
+      <audio data-hf-render-id="voice-ch5" data-hf-id="hf-qezk" id="voice-ch5" class="clip" data-start="102.47" data-duration="6" data-track-index="12" preload="auto" src="assets/audio/ch5.m4a" data-end="108.47"></audio>
+      <audio data-hf-render-id="voice-ch6" data-hf-id="hf-4jwu" id="voice-ch6" class="clip" data-start="113.129" data-duration="17" data-track-index="13" preload="auto" src="assets/audio/ch6.m4a" data-end="130.12900000000002"></audio>
+    </div>
+    
+  <script type="text/hf-after-fonts">window.__timelines = window.__timelines || {};
+const tl = gsap.timeline({ paused: true });
+window.__timelines["main"] = tl;
+tl.seek(0);</script></body>
+</html>
