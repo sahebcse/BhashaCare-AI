@@ -29,9 +29,9 @@
     </style>
   </head>
   <body>
-    <div data-hf-id="hf-plbr" id="root" data-composition-id="main" data-start="0" data-duration="171.88" data-width="1920" data-height="1080">
+    <div data-hf-id="hf-plbr" id="root" data-composition-id="main" data-start="0" data-duration="155.49" data-width="1920" data-height="1080">
       <!-- Track 0 · background: full 3-min demo (muted, audio lives on track 1) -->
-      <video data-hf-id="hf-0pq4" id="base-video" class="stage clip" data-start="0" data-duration="16.371" data-media-start="0" data-track-index="1" muted playsinline preload="auto" src="assets/base-3min.mp4"></video><video style="z-index: 1" data-hf-id="hf-rw8f" id="base-video-split-split" class="stage clip" data-start="16.38" data-duration="155.496" data-media-start="24.504" data-track-index="1" muted playsinline preload="auto" src="assets/base-3min.mp4"></video>
+      <video data-hf-id="hf-0pq4" id="base-video" class="stage clip" data-start="0" data-duration="16.371" data-media-start="0" data-track-index="2" muted playsinline preload="auto" src="assets/base-3min.mp4"></video><video style="z-index: 1" data-hf-id="hf-rw8f" id="base-video-split-split" class="stage clip" data-start="16.38" data-duration="128.199" data-media-start="24.504" data-track-index="2" muted playsinline preload="auto" src="assets/base-3min.mp4"></video><video data-hf-id="hf-d31k" style="z-index: 1" id="base-video-split-split-split-split" class="stage clip" data-start="144.58" data-duration="10.912" data-media-start="169.088" data-track-index="2" muted playsinline preload="auto" src="assets/base-3min.mp4"></video>
 
       <!-- Track 1 baseline removed: each chapter carries its own voice clip
            (tracks 8-13) so audio travels WITH its face box when dragged. -->
@@ -45,7 +45,7 @@
       <video style="z-index: 2" data-hf-id="hf-6baz" id="face-ch3" class="facebox clip" data-start="55.04" data-duration="13" data-media-start="0" data-track-index="0" muted playsinline preload="auto" src="assets/face-ch3.mp4"></video>
       <video style="z-index: 2" data-hf-id="hf-m9xi" id="face-ch4" class="facebox clip" data-start="86.25" data-duration="13" data-media-start="0" data-track-index="0" muted playsinline preload="auto" src="assets/face-ch4.mp4"></video>
       <video style="z-index: 2" data-hf-id="hf-xpit" id="face-ch5" class="facebox clip" data-start="102.47" data-duration="6" data-media-start="0" data-track-index="0" muted playsinline preload="auto" src="assets/face-ch5.mp4"></video>
-      <video style="z-index: 2" data-hf-id="hf-tcqt" id="face-ch6" class="facebox clip" data-start="131.25" data-duration="17" data-media-start="0" data-track-index="0" muted playsinline preload="auto" src="assets/face-ch6.mp4"></video>
+      <video style="z-index: 2" data-hf-id="hf-tcqt" id="face-ch6" class="facebox clip" data-start="115" data-duration="17" data-media-start="0" data-track-index="1" muted playsinline preload="auto" src="assets/face-ch6.mp4"></video>
 
       <!-- Tracks 8-13 · per-chapter voice, one file per chapter (never the
            same src twice — avoids the multi-audio echo trap). Each window
@@ -55,11 +55,11 @@
       <audio data-hf-id="hf-6vp4" id="voice-ch3" class="clip" data-start="55.03" data-duration="13" data-track-index="7" preload="auto" src="assets/audio/ch3.m4a"></audio>
       <audio data-hf-id="hf-ekh3" id="voice-ch4" class="clip" data-start="86.24" data-duration="13" data-track-index="7" preload="auto" src="assets/audio/ch4.m4a"></audio>
       <audio data-hf-id="hf-qezk" id="voice-ch5" class="clip" data-start="102.47" data-duration="6" data-track-index="12" preload="auto" src="assets/audio/ch5.m4a"></audio>
-      <audio data-hf-id="hf-4jwu" id="voice-ch6" class="clip" data-start="131.25" data-duration="17" data-track-index="6" preload="auto" src="assets/audio/ch6.m4a"></audio>
+      <audio data-hf-id="hf-4jwu" id="voice-ch6" class="clip" data-start="115" data-duration="17" data-track-index="6" preload="auto" src="assets/audio/ch6.m4a"></audio>
       <!-- Chapter 7 (appended, nothing else touched): closing message over the
            outro, 148.3 -> 171.8. Face on free track 2, voice on free track 9. -->
-      <video style="z-index: 2" id="face-ch7" class="facebox clip" data-start="148.3" data-duration="23.5" data-media-start="0" data-track-index="2" muted playsinline preload="auto" src="assets/face-ch7.mp4"></video>
-      <audio id="voice-ch7" class="clip" data-start="148.3" data-duration="23.5" data-track-index="9" preload="auto" src="assets/audio/ch7.m4a"></audio>
+      <video data-hf-id="hf-0ndq" style="z-index: 2" id="face-ch7" class="facebox clip" data-start="132.05" data-duration="22.29" data-media-start="0" data-track-index="3" muted playsinline preload="auto" src="assets/face-ch7.mp4"></video>
+      <audio data-hf-id="hf-cw7i" id="voice-ch7" class="clip" data-start="132.05" data-duration="22.14" data-track-index="9" preload="auto" src="assets/audio/ch7.m4a" data-media-start="0"></audio>
     </div>
     <script>
       // Framework-owned visibility: keep the timeline paused + registered, no clip animation.

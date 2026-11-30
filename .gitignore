@@ -48,6 +48,7 @@ videos/*
 !videos/script.md
 !videos/*.srt
 !videos/voiceover-*.md
+!videos/thumbnail.png
 !videos/hyperframes-bhasha/
 videos/hyperframes-bhasha/assets/*
 videos/hyperframes-bhasha/renders/*
