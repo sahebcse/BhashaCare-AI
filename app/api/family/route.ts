@@ -20,10 +20,23 @@ export async function GET(req: Request) {
   ).filter(Boolean);
   const out = patients.map((p) => {
     const pid = p.id as string;
-    const reminders = db
-      .prepare("SELECT * FROM reminders WHERE patientId = ? AND active = 1")
-      .all(pid) as Record<string, unknown>[];
-    const stock = db.prepare("SELECT * FROM medicine_stock WHERE patientId = ?").all(pid);
+    const reminders = (
+      db.prepare("SELECT * FROM reminders WHERE patientId = ? AND active = 1").all(pid) as Record<
+        string,
+        unknown
+      >[]
+    ).map((r) => ({ ...r, times: JSON.parse((r.times as string) || "[]") }));
+    const stockRows = db.prepare("SELECT * FROM medicine_stock WHERE patientId = ?").all(pid) as Record<
+      string,
+      unknown
+    >[];
+    const withStock = reminders.map((r: Record<string, unknown>) => ({
+      ...r,
+      stockDays: (stockRows.find((s) => s["medicine"] === r["medicine"]) as
+        | { daysLeft: number }
+        | undefined)?.daysLeft ?? null,
+    }));
+    const stock = stockRows;
     const cutoff = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
     const doses = db
       .prepare("SELECT day, status FROM dose_log WHERE patientId = ? AND day >= ? ORDER BY day")
@@ -42,7 +55,7 @@ export async function GET(req: Request) {
         "SELECT body, createdAt FROM messages WHERE patientId = ? AND audience = 'family' ORDER BY createdAt DESC LIMIT 5"
       )
       .all(pid);
-    return { patient: p, reminders, stock, history: byDay, calls, alerts };
+    return { patient: p, reminders: withStock, stock, history: byDay, calls, alerts };
   });
   return NextResponse.json(out);
 }

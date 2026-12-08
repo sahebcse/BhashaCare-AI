@@ -46,6 +46,10 @@ export async function PATCH(
     | { lang: string }
     | undefined;
   const lang = patient?.lang ?? "hi";
+  // Personalise the medicine question from the patient's active plan.
+  const plan = db
+    .prepare("SELECT medicine, doseLine FROM reminders WHERE patientId = ? AND active = 1 ORDER BY createdAt LIMIT 1")
+    .get(row.patientId as string) as { medicine: string; doseLine: string } | undefined;
   const turns = JSON.parse((row.turns as string) || "[]") as CallTurn[];
   turns.push({ speaker: "patient", text: parsed.data.text });
 
@@ -73,8 +77,8 @@ export async function PATCH(
         : "माफ़ कीजिए, सुन नहीं पाई। सिर्फ़ हाँ या ना बोलिए।";
   } else {
     agentText = agentLine(step, lang, {
-      medicine: "दवाई",
-      doseLine: "",
+      medicine: plan?.medicine ?? (lang === "en" ? "your medicine" : "दवाई"),
+      doseLine: plan?.doseLine ?? "",
       summary: "",
       next: "8",
     });

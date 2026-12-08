@@ -37,7 +37,8 @@ export function AssignBar({
     fetch("/api/users")
       .then((r) => (r.ok ? r.json() : []))
       .then((list: StaffUser[]) => {
-        if (!cancelled) setStaff(list.filter((u) => u.role !== "PATIENT"));
+        if (!cancelled)
+          setStaff(list.filter((u) => u.role === "DOCTOR" || u.role === "HELPER"));
       })
       .catch(() => {});
     return () => {
