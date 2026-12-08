@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { updateCaseSchema } from "@/lib/validators";
-import { getCaller, isStaff } from "@/lib/api-auth";
+import { getCaller, isStaff, canSeePatient, audit } from "@/lib/api-auth";
 
 function withSymptoms(row: Record<string, unknown>) {
   return { ...row, symptoms: JSON.parse((row.symptoms as string) || "[]") };
@@ -26,10 +26,12 @@ export async function GET(
     )
     .get(id) as Record<string, unknown> | undefined;
   if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
-  // Role rule: patients see only their own cases; doctors/helpers see all.
-  if (!isStaff(caller) && (row as Record<string, unknown>).patientId !== caller.id) {
+  // Role rule: patients see only their own cases; doctors/helpers see all;
+  // linked caregivers (consent vault) may follow along read-only.
+  if (!canSeePatient(caller, (row as Record<string, unknown>).patientId as string)) {
     return NextResponse.json({ error: "not found" }, { status: 404 });
   }
+  audit(caller.id, "case.read", id);
   const rx = db
     .prepare("SELECT * FROM prescriptions WHERE caseId = ?")
     .get(id) as Record<string, unknown> | undefined;

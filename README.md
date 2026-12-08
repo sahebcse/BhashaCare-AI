@@ -20,13 +20,27 @@ Local dev:
 
 ```bash
 npm i
-npm run db:seed   # 7 users + 3 cases + 2 Rxs (idempotent; also auto-seeds on boot)
+npm run db:seed   # 9 users + 3 cases + 2 Rxs + reminders/stock/notes (idempotent; also auto-seeds on boot)
 npm run dev       # http://localhost:3000
 ```
 
 Mock sign-in (no passwords) at `/login` — one tap, `?next=` redirect:
 Patients Meena Devi / Ramesh Yadav / Lakshmi Devi ·
-Doctors Dr. Sharma / Dr. Verma · Helpers ASHA Worker / Ravi Kumar.
+Doctors Dr. Sharma / Dr. Verma · Helpers ASHA Worker / Ravi Kumar ·
+Caregivers Rohan Sharma (Meena's son) / Divya Iyer (Lakshmi's daughter).
+
+## Finale roles & routes
+
+- 📞 `/calls` — simulated care calls (patient rings in, speaks; deterministic
+  engine replies line-by-line; red flags → safety line + family alert).
+- 👪 `/family` — caregiver dashboard: meds + stock, 14-day chart, alerts,
+  printable doctor report (linked patients only, via consent vault).
+- 🧺 `/asha` — helper board: queue load, 7/30-day adherence, low stock,
+  urgent calls, segments + CSV, medicine-plan wizard, family composer.
+- 🔐 `/records` — patient consent vault: grant/revoke record access + audit trail.
+- 🪞 Case detail now embeds the **translation console**: patient side +
+  English clinical summary, both replayable, flip view, staff-editable note.
+- 🏥 `/c/demo-clinic` — zero-install clinic QR entry with speak-to-switch language.
 
 ## Languages (6, offline)
 

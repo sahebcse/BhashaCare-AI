@@ -6,10 +6,12 @@ import {
   canAccessDoctor,
 } from "@/lib/mock-users";
 
-describe("mock users (plan.md §4 — 7 onboarded demo users)", () => {
-  it("seeds 2 doctors, 2 helpers, 3 patients", () => {
-    expect(MOCK_USERS).toHaveLength(7);
+describe("mock users (plan.md §4 — 7 onboarded demo users + 2 finale caregivers)", () => {
+  it("seeds 2 doctors, 2 helpers, 3 patients, 2 caregivers", () => {
+    expect(MOCK_USERS).toHaveLength(9);
     expect(MOCK_USERS.map((u) => u.role).sort()).toEqual([
+      "CAREGIVER",
+      "CAREGIVER",
       "DOCTOR",
       "DOCTOR",
       "HELPER",

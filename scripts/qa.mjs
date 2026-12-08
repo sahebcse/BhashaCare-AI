@@ -111,7 +111,8 @@ if (up) {
       body: JSON.stringify({ transcript: "kal raat se bukhar", lang: "hi" }),
     })).json();
     const flags = await (await fetch(`${base}/api/flags`)).json();
-    flagsOk = flags.stt === "browser" && flags.llm === "local";
+    flagsOk = flags.stt === "browser" && flags.llm === "local" &&
+      flags.calls === "simulated" && flags.messaging === "local";
     const H = (uid) => ({ "Content-Type": "application/json", "x-user-id": uid });
     const created = await (await fetch(`${base}/api/cases`, {
       method: "POST", headers: H("u-meena"),
@@ -154,6 +155,15 @@ if (up) {
     const emptyAudio = new FormData();
     emptyAudio.append("audio", new Blob([], { type: "audio/webm" }), "a.webm");
     const badAudio = await fetch(`${base}/api/transcribe`, { method: "POST", body: emptyAudio });
+    // Finale: family board (linked caregiver), ASHA board (staff), consent vault.
+    const fam = await (await fetch(`${base}/api/family`, { headers: H("u-rohan") })).json();
+    const famDenied = await fetch(`${base}/api/asha`, { headers: H("u-meena") });
+    const ashaBoard = await (await fetch(`${base}/api/asha`, { headers: H("u-asha") })).json();
+    const grant = await (await fetch(`${base}/api/consent`, {
+      method: "POST", headers: H("u-meena"),
+      body: JSON.stringify({ granteeId: "u-divya", scope: "records" }),
+    })).json();
+    const linkedRead = await fetch(`${base}/api/cases/${caseId}`, { headers: { "x-user-id": "u-divya" } });
     apiOk =
       parse.symptoms?.[0]?.key === "fever" &&
       rx.items?.[0]?.dose === "650mg" &&
@@ -166,14 +176,19 @@ if (up) {
       patientPatch.status === 403 &&
       otherRead.status === 404 &&
       noKey.status === 503 &&
-      badAudio.status === 400;
+      badAudio.status === 400 &&
+      Array.isArray(fam) && fam.length === 1 &&
+      famDenied.status === 403 &&
+      ashaBoard.queue >= 2 &&
+      grant.id &&
+      linkedRead.status === 200;
   } catch (e) {
     console.log("   contract error:", String(e).slice(0, 200));
   }
 }
 check("no-key behavior: flags browser/local", flagsOk);
 check("API contract: parse/cases/get/prescribe/patch/400s", apiOk);
-for (const p of ["/", "/doctor", `/case/${caseId ?? "seed-case-1"}`]) {
+for (const p of ["/", "/doctor", `/case/${caseId ?? "seed-case-1"}`, "/calls", "/family", "/asha", "/records", "/c/demo-clinic"]) {
   try {
     const r = await fetch(`${base}${p}`);
     check(`GET ${p} → ${r.status}`, r.status === 200);

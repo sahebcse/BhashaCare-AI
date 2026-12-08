@@ -15,12 +15,14 @@ const ROLES: { role: RoleKey; titleKey: string }[] = [
   { role: "DOCTOR", titleKey: "login.doctors" },
   { role: "PATIENT", titleKey: "login.patients" },
   { role: "HELPER", titleKey: "login.helpers" },
+  { role: "CAREGIVER", titleKey: "login.caregivers" },
 ];
 
 const ROLE_ART: Record<RoleKey, string> = {
   DOCTOR: "🩺",
   PATIENT: "🎤",
   HELPER: "🤝",
+  CAREGIVER: "👪",
 };
 
 function RoleShowcase({ role }: { role: RoleKey }) {
@@ -41,6 +43,11 @@ function RoleShowcase({ role }: { role: RoleKey }) {
       { icon: "🔀", title: tr("assign.title"), desc: tr("assign.open") },
       { icon: "✅", title: tr("doctor.markDone"), desc: tr("doctor.doneToast") },
     ],
+    CAREGIVER: [
+      { icon: "👪", title: tr("family.title"), desc: tr("family.meds") },
+      { icon: "📊", title: tr("family.chart14"), desc: tr("family.alerts") },
+      { icon: "🖨️", title: tr("family.report"), desc: tr("calls.title") },
+    ],
   };
   return (
     <div className="flex h-full flex-col justify-center rounded-2xl bg-gradient-to-br from-teal-800 to-teal-600 p-6 text-white sm:p-8">
@@ -48,7 +55,13 @@ function RoleShowcase({ role }: { role: RoleKey }) {
         {ROLE_ART[role]}
       </div>
       <h2 className="mt-3 text-2xl font-extrabold sm:text-3xl">
-        {role === "DOCTOR" ? tr("login.doctors") : role === "PATIENT" ? tr("login.patients") : tr("login.helpers")}
+        {role === "DOCTOR"
+          ? tr("login.doctors")
+          : role === "PATIENT"
+            ? tr("login.patients")
+            : role === "CAREGIVER"
+              ? tr("login.caregivers")
+              : tr("login.helpers")}
       </h2>
       <ul className="mt-4 flex flex-col gap-3">
         {feats[role].map((f) => (
@@ -78,6 +91,7 @@ function LoginInner() {
     DOCTOR: MOCK_USERS.find((u) => u.role === "DOCTOR")!.email,
     PATIENT: MOCK_USERS.find((u) => u.role === "PATIENT")!.email,
     HELPER: MOCK_USERS.find((u) => u.role === "HELPER")!.email,
+    CAREGIVER: MOCK_USERS.find((u) => u.role === "CAREGIVER")!.email,
   });
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
@@ -92,7 +106,17 @@ function LoginInner() {
   const loginRole = (r: RoleKey) => {
     const u = MOCK_USERS.find((x) => x.email === picked[r]);
     if (!u) return;
-    go(u.id, u.role === "PATIENT" ? "/" : next === "/" ? "/doctor" : next);
+    const dest =
+      u.role === "PATIENT"
+        ? "/"
+        : u.role === "CAREGIVER"
+          ? "/family"
+          : next === "/"
+            ? u.role === "HELPER"
+              ? "/asha"
+              : "/doctor"
+            : next;
+    go(u.id, dest);
   };
 
   const manual = () => {

@@ -7,8 +7,12 @@ describe("providers (plan.md §6 — keyless default, graceful degradation)", ()
     expect(getProviderFlags({})).toEqual({
       stt: "browser",
       llm: "local",
+      calls: "simulated",
+      messaging: "local",
       wisprConfigured: false,
       llmConfigured: false,
+      telephonyConfigured: false,
+      whatsappConfigured: false,
     });
   });
 

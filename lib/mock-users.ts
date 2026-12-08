@@ -1,4 +1,4 @@
-export type UserRole = "PATIENT" | "DOCTOR" | "HELPER";
+export type UserRole = "PATIENT" | "DOCTOR" | "HELPER" | "CAREGIVER";
 export type UserLang = "hi" | "en" | "bn" | "mr" | "te" | "ta";
 
 export interface MockUser {
@@ -68,6 +68,22 @@ export const MOCK_USERS: MockUser[] = [
     lang: "ta",
     email: "lakshmi@demo.in",
   },
+  {
+    id: "u-rohan",
+    name: "Rohan Sharma",
+    nameHi: "रोहन शर्मा",
+    role: "CAREGIVER",
+    lang: "hi",
+    email: "family@demo.in",
+  },
+  {
+    id: "u-divya",
+    name: "Divya Iyer",
+    nameHi: "திவ்யா ஐயர்",
+    role: "CAREGIVER",
+    lang: "ta",
+    email: "divya@demo.in",
+  },
 ];
 
 export const MOCK_USER_STORAGE_KEY = "bhasha-user";
@@ -82,5 +98,17 @@ export function getMockUserByEmail(email: string): MockUser | undefined {
 }
 
 export function canAccessDoctor(user: MockUser | null | undefined): boolean {
+  return user?.role === "DOCTOR" || user?.role === "HELPER";
+}
+
+/** Finale — family dashboard (Anvaya pattern): caregivers + staff. */
+export function canAccessFamily(user: MockUser | null | undefined): boolean {
+  return (
+    user?.role === "CAREGIVER" || user?.role === "DOCTOR" || user?.role === "HELPER"
+  );
+}
+
+/** Finale — field analytics + setup wizard: helpers and doctors. */
+export function canAccessAsha(user: MockUser | null | undefined): boolean {
   return user?.role === "DOCTOR" || user?.role === "HELPER";
 }

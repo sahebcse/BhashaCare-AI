@@ -1,0 +1,108 @@
+import { describe, it, expect } from "vitest";
+import { detectLang } from "@/lib/lang-detect";
+import { maskSecrets, hasBareCode } from "@/lib/pii";
+import {
+  readAnswer,
+  checkRedFlag,
+  nextStep,
+  agentLine,
+  type CallTurn,
+} from "@/lib/call-engine";
+import { validateRxDraft } from "@/lib/rx-validate";
+
+describe("lang-detect (BranchVoice pattern)", () => {
+  it("Devanagari Hindi wins over English loanwords", () => {
+    expect(detectLang("मुझे BP high है और चक्कर आ रहा है", "en")).toBe("hi");
+  });
+  it("roman Hinglish with Hindi markers → hi", () => {
+    expect(detectLang("mujhe bukhar hai kal se", "en")).toBe("hi");
+  });
+  it("native scripts short-circuit", () => {
+    expect(detectLang("எனக்கு காய்ச்சல்", "hi")).toBe("ta");
+    expect(detectLang("আমার জ্বর", "hi")).toBe("bn");
+    expect(detectLang("నాకు జ్వరం", "hi")).toBe("te");
+  });
+  it("plain English → en; too-short keeps current", () => {
+    expect(detectLang("I want to open a savings account", "hi")).toBe("en");
+    expect(detectLang("h", "ta")).toBe("ta");
+  });
+});
+
+describe("pii redaction", () => {
+  it("masks OTP context + long digit runs", () => {
+    const { text, masked } = maskSecrets("my OTP is 482913 please");
+    expect(masked).toBe(true);
+    expect(text).not.toContain("482913");
+    const phone = maskSecrets("call me on 98765 43210 tomorrow");
+    expect(phone.masked).toBe(true);
+    expect(phone.text).toContain("hidden 10 digits");
+  });
+  it("plain dosage text untouched", () => {
+    const { text, masked } = maskSecrets("Paracetamol 650 subah shaam 3 din");
+    expect(masked).toBe(false);
+    expect(text).toContain("650");
+  });
+  it("hasBareCode flags unmasked codes", () => {
+    expect(hasBareCode("OTP 482")).toBe(true);
+    expect(hasBareCode("take 2 tablets")).toBe(false);
+  });
+});
+
+describe("call engine (code owns the script)", () => {
+  it("reads taken / missed / snooze intents", () => {
+    expect(readAnswer("haan le li").status).toBe("taken");
+    expect(readAnswer("nahi li, bhool gaya").status).toBe("missed");
+    expect(readAnswer("baad mein karungi").status).toBe("snoozed");
+    expect(readAnswer("hmm...").status).toBe("unclear");
+  });
+  it("side effects map to missed-with-reason, never taken", () => {
+    const a = readAnswer("chakkar aata hai isse");
+    expect(a.status).toBe("missed");
+    expect(a.reason.length).toBeGreaterThan(0);
+    expect(readAnswer("nahi nahi, metformin nahi li").status).toBe("missed");
+  });
+  it("red flags fire on every answer", () => {
+    expect(checkRedFlag("seene mein dard hai")).toBe(true);
+    expect(checkRedFlag("saans nahi aa rahi")).toBe(true);
+    const a = readAnswer("haan le li par seene mein dard hai");
+    expect(a.redFlag).toBe(true);
+  });
+  it("script advances greeting → medicine → reason → stock → readback → done", () => {
+    const turns: CallTurn[] = [];
+    expect(nextStep(turns, null)).toBe("greeting");
+    turns.push({ speaker: "agent", text: agentLine("greeting", "hi") });
+    expect(nextStep(turns, null)).toBe("medicine");
+    turns.push({ speaker: "agent", text: "m" });
+    expect(nextStep(turns, readAnswer("haan le li"))).toBe("reason");
+    turns.push({ speaker: "agent", text: "r" });
+    expect(nextStep(turns, readAnswer("theek"))).not.toBe("done");
+    expect(agentLine("greeting", "xx")).toContain("दवाई");
+  });
+  it("red flag ends the script immediately", () => {
+    const turns: CallTurn[] = [{ speaker: "agent", text: "x" }];
+    expect(nextStep(turns, readAnswer("saans nahi aa rahi"))).toBe("done");
+  });
+});
+
+describe("rx validation (code decides, never invents)", () => {
+  it("complete known drug passes", () => {
+    const { items, blocked } = validateRxDraft([
+      { name: "Paracetamol 650", dose: "650mg", freqHi: "x", days: 3 },
+    ]);
+    expect(blocked).toBe(false);
+    expect(items[0].needsConfirm).toBe(false);
+  });
+  it("unknown drug / missing dose / missing days block with reasons", () => {
+    const { items, blocked } = validateRxDraft([
+      { name: "Mysterycure", dose: "650mg", freqHi: "x", days: 3 },
+      { name: "Dolo", dose: null, freqHi: "x", days: 3 },
+      { name: "Crocin", dose: "500mg", freqHi: "x", days: null },
+    ]);
+    expect(blocked).toBe(true);
+    expect(items.map((i) => i.confirmReason)).toEqual([
+      "unknown-drug",
+      "missing-dose",
+      "missing-days",
+    ]);
+  });
+});

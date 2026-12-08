@@ -9,13 +9,14 @@ export function dbPath(): string {
     process.env.SQLITE_PATH ?? path.join(process.cwd(), "data", "bhasha.db")
   );
 }
-/** Schema — source of truth mirrors plan.md §3. */
+/** Schema — source of truth mirrors plan.md §3 + finale translation console,
+ *  call-based adherence, consent vault (see wispr-hack.md Round 3 appendix). */
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS mock_users (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   nameHi TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('PATIENT','DOCTOR','HELPER')),
+  role TEXT NOT NULL CHECK (role IN ('PATIENT','DOCTOR','HELPER','CAREGIVER')),
   lang TEXT NOT NULL DEFAULT 'hi',
   email TEXT NOT NULL,
   createdAt TEXT NOT NULL DEFAULT (datetime('now'))
@@ -42,7 +43,79 @@ CREATE TABLE IF NOT EXISTS prescriptions (
   needsKey INTEGER NOT NULL DEFAULT 0,
   createdAt TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS clinical_notes (
+  caseId TEXT PRIMARY KEY REFERENCES cases(id),
+  summaryEn TEXT NOT NULL DEFAULT '',
+  summaryLang TEXT NOT NULL DEFAULT '',
+  severity TEXT NOT NULL DEFAULT 'LOW',
+  updatedAt TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS reminders (
+  id TEXT PRIMARY KEY,
+  patientId TEXT NOT NULL REFERENCES mock_users(id),
+  medicine TEXT NOT NULL,
+  doseLine TEXT NOT NULL DEFAULT '',
+  times TEXT NOT NULL DEFAULT '["08:00","20:00"]',
+  lang TEXT NOT NULL DEFAULT 'hi',
+  active INTEGER NOT NULL DEFAULT 1,
+  snoozeUntil TEXT,
+  createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS dose_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  reminderId TEXT NOT NULL REFERENCES reminders(id),
+  patientId TEXT NOT NULL REFERENCES mock_users(id),
+  day TEXT NOT NULL,
+  slot TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'unclear' CHECK (status IN ('taken','missed','snoozed','unclear')),
+  note TEXT NOT NULL DEFAULT '',
+  createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS calls (
+  id TEXT PRIMARY KEY,
+  patientId TEXT NOT NULL REFERENCES mock_users(id),
+  kind TEXT NOT NULL DEFAULT 'scheduled' CHECK (kind IN ('scheduled','inbound')),
+  status TEXT NOT NULL DEFAULT 'ringing' CHECK (status IN ('ringing','active','done','missed')),
+  script TEXT NOT NULL DEFAULT '[]',
+  turns TEXT NOT NULL DEFAULT '[]',
+  redFlag INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id TEXT PRIMARY KEY,
+  patientId TEXT NOT NULL REFERENCES mock_users(id),
+  audience TEXT NOT NULL DEFAULT 'family' CHECK (audience IN ('family','staff')),
+  body TEXT NOT NULL,
+  channel TEXT NOT NULL DEFAULT 'inapp',
+  status TEXT NOT NULL DEFAULT 'logged',
+  createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS medicine_stock (
+  patientId TEXT NOT NULL REFERENCES mock_users(id),
+  medicine TEXT NOT NULL,
+  daysLeft INTEGER NOT NULL DEFAULT 7,
+  updatedAt TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (patientId, medicine)
+);
+CREATE TABLE IF NOT EXISTS consent_grants (
+  id TEXT PRIMARY KEY,
+  patientId TEXT NOT NULL REFERENCES mock_users(id),
+  granteeId TEXT NOT NULL REFERENCES mock_users(id),
+  scope TEXT NOT NULL DEFAULT 'records',
+  revokedAt TEXT,
+  createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actorId TEXT NOT NULL,
+  action TEXT NOT NULL,
+  caseId TEXT,
+  detail TEXT NOT NULL DEFAULT '',
+  createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE INDEX IF NOT EXISTS idx_cases_status ON cases(status);
+CREATE INDEX IF NOT EXISTS idx_calls_patient ON calls(patientId);
+CREATE INDEX IF NOT EXISTS idx_dose_patient_day ON dose_log(patientId, day);
 `;
 
 export function getDb(): DatabaseSync {
@@ -63,6 +136,41 @@ export function getDb(): DatabaseSync {
     }
   } catch {
     /* PRAGMA unavailable — column comes from SCHEMA on fresh DBs */
+  }
+  // Finale: widen the role CHECK to CAREGIVER on pre-finale DBs. SQLite
+  // cannot ALTER a CHECK, so rebuild the table (data preserved). FK
+  // enforcement must be off during the swap (cases reference mock_users).
+  try {
+    const sql = (
+      db
+        .prepare("SELECT sql FROM sqlite_master WHERE name = 'mock_users'")
+        .get() as { sql?: string } | undefined
+    )?.sql ?? "";
+    if (sql && !sql.includes("CAREGIVER")) {
+      db.exec("PRAGMA foreign_keys = OFF");
+      try {
+        db.exec("DROP TABLE IF EXISTS mock_users_new");
+        db.exec(`
+          CREATE TABLE mock_users_new (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            nameHi TEXT NOT NULL,
+            role TEXT NOT NULL CHECK (role IN ('PATIENT','DOCTOR','HELPER','CAREGIVER')),
+            lang TEXT NOT NULL DEFAULT 'hi',
+            email TEXT NOT NULL,
+            createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+          )`);
+        db.exec(`
+          INSERT INTO mock_users_new (id, name, nameHi, role, lang, email, createdAt)
+            SELECT id, name, nameHi, role, lang, email, createdAt FROM mock_users`);
+        db.exec("DROP TABLE mock_users");
+        db.exec("ALTER TABLE mock_users_new RENAME TO mock_users");
+      } finally {
+        db.exec("PRAGMA foreign_keys = ON");
+      }
+    }
+  } catch {
+    /* fresh DBs already carry the widened CHECK */
   }
   ensureSeed(db);
   return db;
@@ -99,6 +207,53 @@ export function ensureSeed(target?: DatabaseSync): { users: number; cases: numbe
      VALUES (@id, @caseId, @items, @instructionsHi, @instructionsEn, @needsKey)`
   );
   for (const r of SEED_RX) insertRx.run(r);
+  // Finale seeds (all INSERT OR IGNORE — idempotent like the rest).
+  const insertReminder = d.prepare(
+    `INSERT OR IGNORE INTO reminders (id, patientId, medicine, doseLine, times, lang)
+     VALUES (@id, @patientId, @medicine, @doseLine, @times, @lang)`
+  );
+  for (const r of SEED_REMINDERS) insertReminder.run(r);
+  const insertStock = d.prepare(
+    `INSERT OR IGNORE INTO medicine_stock (patientId, medicine, daysLeft)
+     VALUES (@patientId, @medicine, @daysLeft)`
+  );
+  for (const s of SEED_STOCK) insertStock.run(s);
+  const insertGrant = d.prepare(
+    `INSERT OR IGNORE INTO consent_grants (id, patientId, granteeId, scope)
+     VALUES (@id, @patientId, @granteeId, @scope)`
+  );
+  for (const g of SEED_GRANTS) insertGrant.run(g);
+  const insertNote = d.prepare(
+    `INSERT OR IGNORE INTO clinical_notes (caseId, summaryEn, summaryLang, severity)
+     VALUES (@caseId, @summaryEn, @summaryLang, @severity)`
+  );
+  for (const n of SEED_NOTES) insertNote.run(n);
+  // A few days of dose history so the family chart has shape on boot.
+  const logDose = d.prepare(
+    `INSERT INTO dose_log (reminderId, patientId, day, slot, status)
+     SELECT @reminderId, @patientId, @day, @slot, @status
+     WHERE NOT EXISTS (
+       SELECT 1 FROM dose_log WHERE reminderId = @reminderId AND day = @day AND slot = @slot
+     )`
+  );
+  const days: string[] = [];
+  for (let i = 6; i >= 1; i--) {
+    const dt = new Date(Date.now() - i * 86400000);
+    days.push(dt.toISOString().slice(0, 10));
+  }
+  for (const r of SEED_REMINDERS) {
+    for (const day of days) {
+      for (const slot of JSON.parse(r.times) as string[]) {
+        logDose.run({
+          reminderId: r.id,
+          patientId: r.patientId,
+          day,
+          slot,
+          status: day === days[days.length - 1] && r.id === "seed-rem-2" ? "missed" : "taken",
+        });
+      }
+    }
+  }
   return { users: count("mock_users"), cases: count("cases"), rxs: count("prescriptions") };
 }
 
@@ -110,6 +265,8 @@ const SEED_USERS = [
   { id: "u-verma", name: "Dr. Verma", nameHi: "Dr. Verma", role: "DOCTOR", lang: "en", email: "verma@demo.in" },
   { id: "u-asha", name: "ASHA Worker", nameHi: "आशा कार्यकर्ता", role: "HELPER", lang: "hi", email: "asha@demo.in" },
   { id: "u-ravi", name: "Ravi Kumar", nameHi: "রবি কুমার", role: "HELPER", lang: "bn", email: "ravi@demo.in" },
+  { id: "u-rohan", name: "Rohan Sharma", nameHi: "रोहन शर्मा", role: "CAREGIVER", lang: "hi", email: "family@demo.in" },
+  { id: "u-divya", name: "Divya Iyer", nameHi: "திவ்யா ஐயர்", role: "CAREGIVER", lang: "ta", email: "divya@demo.in" },
 ];
 
 const SEED_CASES = [
@@ -194,6 +351,53 @@ const SEED_RX = [
   },
 ] as const;
 
+const SEED_REMINDERS = [
+  {
+    id: "seed-rem-1",
+    patientId: "u-meena",
+    medicine: "Metformin 500",
+    doseLine: "सुबह-शाम खाने के बाद",
+    times: JSON.stringify(["08:00", "20:00"]),
+    lang: "hi",
+  },
+  {
+    id: "seed-rem-2",
+    patientId: "u-meena",
+    medicine: "Amlodipine 5",
+    doseLine: "सुबह खाली पेट",
+    times: JSON.stringify(["08:00"]),
+    lang: "hi",
+  },
+  {
+    id: "seed-rem-3",
+    patientId: "u-lakshmi",
+    medicine: "Thyroxine 50",
+    doseLine: "காலை வெறும் வயிற்றில்",
+    times: JSON.stringify(["07:00"]),
+    lang: "ta",
+  },
+] as const;
+
+const SEED_STOCK = [
+  { patientId: "u-meena", medicine: "Metformin 500", daysLeft: 12 },
+  { patientId: "u-meena", medicine: "Amlodipine 5", daysLeft: 3 },
+  { patientId: "u-lakshmi", medicine: "Thyroxine 50", daysLeft: 9 },
+] as const;
+
+const SEED_GRANTS = [
+  { id: "seed-grant-1", patientId: "u-meena", granteeId: "u-rohan", scope: "records" },
+  { id: "seed-grant-2", patientId: "u-lakshmi", granteeId: "u-divya", scope: "records" },
+] as const;
+
+const SEED_NOTES = [
+  {
+    caseId: "seed-case-1",
+    summaryEn: "Fever with headache since last night (1 day). No cough reported yet. Moderate severity.",
+    summaryLang: "कल रात से तेज़ बुखार और सिर दर्द (1 दिन)। अभी खांसी नहीं। मध्यम गंभीरता।",
+    severity: "MEDIUM",
+  },
+] as const;
+
 /** Test/seed helper — close + forget so a new path can be opened. */
 export function closeDb(): void {
   try {
@@ -204,7 +408,18 @@ export function closeDb(): void {
   db = null;
 }
 
-export function count(table: "mock_users" | "cases" | "prescriptions"): number {
+export function count(
+  table:
+    | "mock_users"
+    | "cases"
+    | "prescriptions"
+    | "reminders"
+    | "calls"
+    | "messages"
+    | "consent_grants"
+    | "dose_log"
+    | "audit_log"
+): number {
   const row = getDb()
     .prepare(`SELECT COUNT(*) AS n FROM ${table}`)
     .get() as { n: number };

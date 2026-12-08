@@ -6,12 +6,14 @@ import { MockUserBar, useMockUser } from "./MockUserBar";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { Toaster } from "@/components/ui/Toaster";
 import { useI18n } from "@/components/i18n/LanguageContext";
-import { canAccessDoctor } from "@/lib/mock-users";
+import { canAccessDoctor, canAccessFamily, canAccessAsha } from "@/lib/mock-users";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { tr } = useI18n();
   const { user } = useMockUser();
   const showDoctor = canAccessDoctor(user);
+  const showFamily = canAccessFamily(user);
+  const showAsha = canAccessAsha(user);
   return (
     <div className="flex min-h-full flex-col bg-teal-50/50">
       <header className="border-b border-teal-100 bg-white">
@@ -37,6 +39,26 @@ export function AppShell({ children }: { children: ReactNode }) {
             {showDoctor && (
               <Link href="/doctor" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
                 {tr("nav.doctor")}
+              </Link>
+            )}
+            {user?.role === "PATIENT" && (
+              <Link href="/records" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+                {tr("nav.records")}
+              </Link>
+            )}
+            {user && (user.role === "PATIENT" || showDoctor) && (
+              <Link href="/calls" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+                {tr("nav.calls")}
+              </Link>
+            )}
+            {showFamily && (
+              <Link href="/family" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+                {tr("nav.family")}
+              </Link>
+            )}
+            {showAsha && (
+              <Link href="/asha" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+                {tr("nav.asha")}
               </Link>
             )}
             {!user ? (

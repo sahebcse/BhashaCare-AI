@@ -5,6 +5,7 @@ import { SymptomCard } from "@/components/case/SymptomCard";
 import { KeyBadge } from "@/components/case/KeyBadge";
 import { Toaster } from "@/components/ui/Toaster";
 import { toast } from "@/lib/toast";
+import { getProviderFlags } from "@/lib/providers";
 
 /** Component tests (Testing Library) — pills, banner text, offline badge. */
 describe("SymptomCard", () => {
@@ -31,29 +32,21 @@ describe("SymptomCard", () => {
 
 describe("KeyBadge", () => {
   it("shows offline English badge when keyless (default language is English)", () => {
-    render(
-      <KeyBadge
-        flags={{ stt: "browser", llm: "local", wisprConfigured: false, llmConfigured: false }}
-      />
-    );
+    render(<KeyBadge flags={getProviderFlags({})} />);
     expect(screen.getByText(/Offline mode/)).toBeTruthy();
   });
 
   it("shows Wispr badge when wispr-backed", () => {
     render(
       <KeyBadge
-        flags={{ stt: "wispr", llm: "local", wisprConfigured: true, llmConfigured: false }}
+        flags={getProviderFlags({ STT_PROVIDER: "wispr", WISPR_API_KEY: "k", WISPR_API_URL: "https://x" })}
       />
     );
     expect(screen.getByText(/Wispr Flow/)).toBeTruthy();
   });
 
   it("shows provider names when keyed (non-wispr engine)", () => {
-    render(
-      <KeyBadge
-        flags={{ stt: "browser", llm: "key-backed", wisprConfigured: false, llmConfigured: true }}
-      />
-    );
+    render(<KeyBadge flags={getProviderFlags({ LLM_API_KEY: "x" })} />);
     expect(screen.getByText(/stt:browser/)).toBeTruthy();
   });
 });

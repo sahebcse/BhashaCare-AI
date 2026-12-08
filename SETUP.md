@@ -35,6 +35,8 @@ npm run dev       # http://localhost:3000
 | Dr. Verma `verma@demo.in` | DOCTOR | en |
 | ASHA Worker `asha@demo.in` | HELPER | hi |
 | Ravi Kumar `ravi@demo.in` | HELPER | bn |
+| Rohan Sharma `family@demo.in` | CAREGIVER | hi |
+| Divya Iyer `divya@demo.in` | CAREGIVER | ta |
 
 ## Optional keys (all blank-safe)
 
@@ -42,6 +44,8 @@ npm run dev       # http://localhost:3000
 |---|---|---|
 | `STT_PROVIDER=wispr` + `WISPR_API_URL`/`WISPR_API_KEY` | Wispr Flow server STT | browser voice, “key not set” badge |
 | `LLM_API_KEY` | LLM entity extract | local Hinglish parser |
+| `TELEPHONY_API_KEY` | real call dialing | simulated in-browser calls |
+| `WHATSAPP_API_KEY` | WhatsApp/SMS alerts | local message log |
 
 ## Troubleshooting
 

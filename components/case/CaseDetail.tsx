@@ -9,6 +9,7 @@ import { RxCard } from "@/components/case/RxCard";
 import { KeyBadge } from "@/components/case/KeyBadge";
 import { AssignBar } from "@/components/case/AssignBar";
 import { ListenButton } from "@/components/voice/ListenButton";
+import { ConsultConsole } from "@/components/voice/ConsultConsole";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { useMockUser } from "@/components/layout/MockUserBar";
 import { authHeaders } from "@/lib/mock-auth";
@@ -199,6 +200,18 @@ export function CaseDetail({ id }: { id: string }) {
           <p className="text-slate-600">{tr("doctor.noRx")}</p>
         </Card>
       )}
+
+      <ConsultConsole
+        caseId={data.id}
+        transcript={data.transcript}
+        patientLang={data.lang}
+        defaultEn={`${data.symptoms.map((s) => s.labelEn).join(", ") || "Symptoms as spoken"}${
+          data.durationDays !== null && data.durationDays !== undefined
+            ? `. Duration: ${data.durationDays} day(s).`
+            : ""
+        } Severity: ${data.severity}.`}
+        canEdit={canAccessDoctor(user)}
+      />
     </div>
   );
 }

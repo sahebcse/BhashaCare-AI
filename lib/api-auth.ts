@@ -10,7 +10,7 @@ import { getDb } from "./db";
  */
 export interface Caller {
   id: string;
-  role: "PATIENT" | "DOCTOR" | "HELPER";
+  role: "PATIENT" | "DOCTOR" | "HELPER" | "CAREGIVER";
 }
 
 export function getCaller(req: Request): Caller | null {
@@ -20,7 +20,13 @@ export function getCaller(req: Request): Caller | null {
     const row = getDb()
       .prepare("SELECT id, role FROM mock_users WHERE id = ?")
       .get(id) as { id: string; role: string } | undefined;
-    if (!row || (row.role !== "PATIENT" && row.role !== "DOCTOR" && row.role !== "HELPER")) {
+    if (
+      !row ||
+      (row.role !== "PATIENT" &&
+        row.role !== "DOCTOR" &&
+        row.role !== "HELPER" &&
+        row.role !== "CAREGIVER")
+    ) {
       return null;
     }
     return { id: row.id, role: row.role };
@@ -31,4 +37,37 @@ export function getCaller(req: Request): Caller | null {
 
 export function isStaff(caller: Caller | null): caller is Caller & { role: "DOCTOR" | "HELPER" } {
   return caller?.role === "DOCTOR" || caller?.role === "HELPER";
+}
+
+/**
+ * Finale — can this caller see this patient's data?
+ * Staff see all; patients see themselves; caregivers see linked patients
+ * (consent_grants, unrevoked). Used by family/consent/call endpoints and
+ * extended to case detail so linked family can follow along.
+ */
+export function canSeePatient(caller: Caller, patientId: string): boolean {
+  if (isStaff(caller)) return true;
+  if (caller.id === patientId) return true;
+  if (caller.role !== "CAREGIVER") return false;
+  try {
+    const link = getDb()
+      .prepare(
+        "SELECT id FROM consent_grants WHERE patientId = ? AND granteeId = ? AND revokedAt IS NULL"
+      )
+      .get(patientId, caller.id);
+    return Boolean(link);
+  } catch {
+    return false;
+  }
+}
+
+/** Finale — audit trail for sensitive views (records page surfaces it). */
+export function audit(actorId: string, action: string, caseId?: string, detail = ""): void {
+  try {
+    getDb()
+      .prepare("INSERT INTO audit_log (actorId, action, caseId, detail) VALUES (?, ?, ?, ?)")
+      .run(actorId, action, caseId ?? null, detail);
+  } catch {
+    /* audit must never break the request */
+  }
 }
