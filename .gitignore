@@ -64,3 +64,9 @@ videos/hyperframes-bhasha/.transcode-cache
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# competitor teardowns (local research only — never push)
+existing-GitHub-repo/
+
+# private hackathon notes (local research only — never push)
+**/wispr-hack.md
