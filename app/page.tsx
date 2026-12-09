@@ -21,6 +21,7 @@ import {
   type ListenHandlers,
   type VoiceDiag,
 } from "@/lib/voice";
+import { preloadWhisperModel, onWhisperProgress } from "@/lib/whisper-local";
 import { followUpText } from "@/lib/i18n";
 import type { ParseResult } from "@/lib/parse-hinglish";
 import { toast } from "@/lib/toast";
@@ -46,6 +47,9 @@ export default function Home() {
   const [caseId, setCaseId] = useState<string | null>(null);
   const [diag, setDiag] = useState<VoiceDiag[] | null>(null);
   const [diagBusy, setDiagBusy] = useState(false);
+  const [engine, setEngine] = useState<string | null>(null);
+  const [prePct, setPrePct] = useState<number | null>(null);
+  const [preDone, setPreDone] = useState(false);
   const stopRef = useRef<(() => void) | null>(null);
   const consultRef = useRef<HTMLDivElement>(null);
 
@@ -110,6 +114,7 @@ export default function Home() {
       uiLang: lang,
       onInterim: setInterim,
       onFinal: handleFinal,
+      onEngine: (e) => setEngine(e),
       onError: (msg) => {
         setPhase("idle");
         setError(msg);
@@ -342,6 +347,12 @@ export default function Home() {
               </>
             )}
 
+              {phase === "listening" && (
+                <p className="text-center text-sm text-slate-500" lang={lang}>
+                  {engine === "on-device" ? `📴 ${tr("home.ondevice")}` : tr("home.listening")}
+                </p>
+              )}
+
             {/* Tap fallback — always present, never required (plan.md §5) */}
             <Card>
               <label htmlFor="typed" className="text-sm font-semibold text-slate-700">
@@ -409,6 +420,28 @@ export default function Home() {
                     {tr("diag.hintBlocker")}
                   </p>
                 )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    disabled={prePct !== null && !preDone}
+                    onClick={() => {
+                      setPrePct(0);
+                      setPreDone(false);
+                      const off = onWhisperProgress((p) => setPrePct(p));
+                      void preloadWhisperModel().then((ok) => {
+                        off();
+                        setPreDone(ok);
+                        if (!ok) setPrePct(null);
+                      });
+                    }}
+                  >
+                    {preDone
+                      ? tr("diag.preloaded")
+                      : prePct !== null
+                        ? `${tr("diag.preloading")} ${prePct}%`
+                        : tr("diag.preload")}
+                  </Button>
+                </div>
               </div>
             </details>
           </>

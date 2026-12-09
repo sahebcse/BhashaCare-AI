@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { detectLang } from "@/lib/lang-detect";
+import { resample16k, mapWhisperLang, whisperLangName } from "@/lib/whisper-local";
 import { maskSecrets, hasBareCode } from "@/lib/pii";
 import { listenErrorText } from "@/lib/voice";
 import {
@@ -10,6 +11,27 @@ import {
   type CallTurn,
 } from "@/lib/call-engine";
 import { validateRxDraft } from "@/lib/rx-validate";
+
+describe("on-device whisper utils (keyless local STT)", () => {
+  it("resamples 48k→16k linearly (pure, no audio APIs)", () => {
+    const src = new Float32Array([0, 0.5, 1, 0.5, 0, -0.5]);
+    const out = resample16k(src, 48000);
+    expect(out.length).toBe(2);
+    expect(out[0]).toBeCloseTo(0, 5);
+    expect(out[1]).toBeCloseTo(0.5, 5);
+    const same = resample16k(src, 16000);
+    expect(same).toBe(src);
+    expect(resample16k(new Float32Array(0), 44100).length).toBe(0);
+  });
+  it("maps whisper language labels both ways; unknown falls back", () => {
+    expect(mapWhisperLang("hindi", "en")).toBe("hi");
+    expect(mapWhisperLang("HI", "en")).toBe("hi");
+    expect(mapWhisperLang("klingon", "ta")).toBe("ta");
+    expect(mapWhisperLang(undefined, "bn")).toBe("bn");
+    expect(whisperLangName("ta")).toBe("tamil");
+    expect(whisperLangName("xx")).toBe("hindi");
+  });
+});
 
 describe("voice errors speak the UI language (never hardcoded Hindi)", () => {
   it("no-speech localises en/hi; unknown lang falls back to English", () => {

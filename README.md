@@ -61,6 +61,12 @@ viewer's language — a Hindi case is heard in Tamil with zero re-typing
 Key-gated upgrades (all optional): `STT_PROVIDER=wispr` + `WISPR_API_URL`/`WISPR_API_KEY`,
 `LLM_API_KEY`. Unset → offline mode with "key not set" badge. See `.env.example`.
 
+On-device backup (no keys, no Google): if the browser speech service is
+unreachable, the mic auto-switches to a local Whisper model (one-time
+download, cached, then fully offline). Pre-download it from the
+"Mic trouble?" check on the home page, or set
+`NEXT_PUBLIC_WHISPER_MODEL=Xenova/whisper-base` for better Hindi.
+
 ## Connect Wispr Flow (audio → text)
 
 The mic uses the free browser recognizer by default. To switch it to Wispr's

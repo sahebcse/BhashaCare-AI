@@ -26,9 +26,27 @@ export function getActiveStt(): Promise<SttMode> {
 export function startListeningAuto(h: ListenHandlers): () => void {
   let cancelled = false;
   let stopInner: (() => void) | null = null;
+  let fellBack = false;
+  const wrapped: ListenHandlers = {
+    ...h,
+    onError: (msg, kind) => {
+      // Google unreachable ('network' → service-down) or recognizer
+      // missing → transparently switch to the on-device model instead of
+      // failing. One shot per tap; local errors pass straight through.
+      if (!fellBack && (kind === "service-down" || kind === "unsupported")) {
+        fellBack = true;
+        h.onEngine?.("on-device");
+        stopInner = startListeningLocal(wrapped);
+        return;
+      }
+      h.onError?.(msg, kind);
+    },
+  };
   void getActiveStt().then((mode) => {
     if (cancelled) return;
-    stopInner = mode === "wispr" ? startListeningWispr(h) : startListening(h);
+    if (fellBack) return; // fallback already engaged while flags resolved
+    h.onEngine?.(mode === "wispr" ? "wispr" : "browser");
+    stopInner = mode === "wispr" ? startListeningWispr(wrapped) : startListening(wrapped);
   });
   return () => {
     cancelled = true;
@@ -191,18 +209,20 @@ export interface ListenHandlers {
   silenceMs?: number;
   onInterim?: (text: string) => void;
   onFinal?: (text: string, confidence: number) => void;
-  onError?: (message: string) => void;
+  onError?: (message: string, kind?: ListenErrorKind | "aborted") => void;
+  /** Which engine actually handled this session (for the on-device badge). */
+  onEngine?: (engine: "browser" | "wispr" | "on-device") => void;
 }
 
 export function startListening(h: ListenHandlers): () => void {
   const ui = h.uiLang ?? h.lang ?? "hi";
   if (typeof window === "undefined") {
-    h.onError?.(listenErrorText(ui, "unsupported"));
+    h.onError?.(listenErrorText(ui, "unsupported"), "unsupported");
     return () => {};
   }
   const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
   if (!Ctor) {
-    h.onError?.(listenErrorText(ui, "unsupported"));
+    h.onError?.(listenErrorText(ui, "unsupported"), "unsupported");
     return () => {};
   }
   const rec = new Ctor();
@@ -258,15 +278,15 @@ export function startListening(h: ListenHandlers): () => void {
     const kind = ev?.error;
     if (kind === "aborted") return;
     if (kind === "not-allowed" || kind === "service-not-allowed") {
-      h.onError?.(listenErrorText(ui, "mic-denied"));
+      h.onError?.(listenErrorText(ui, "mic-denied"), "mic-denied");
     } else if (kind === "audio-capture") {
-      h.onError?.(listenErrorText(ui, "mic-busy"));
+      h.onError?.(listenErrorText(ui, "mic-busy"), "mic-busy");
     } else if (kind === "network") {
-      h.onError?.(listenErrorText(ui, "service-down"));
+      h.onError?.(listenErrorText(ui, "service-down"), "service-down");
     } else {
       // 'no-speech', 'language-not-supported', 'bad-grammar', unknown —
       // the mic heard nothing usable; say so plainly in the UI language.
-      h.onError?.(listenErrorText(ui, "no-speech"));
+      h.onError?.(listenErrorText(ui, "no-speech"), "no-speech");
     }
   };
   rec.onend = () => {
@@ -281,7 +301,7 @@ export function startListening(h: ListenHandlers): () => void {
   try {
     rec.start();
   } catch {
-    h.onError?.(listenErrorText(ui, "mic-denied"));
+    h.onError?.(listenErrorText(ui, "mic-denied"), "mic-denied");
   }
   return stop;
 }
@@ -545,6 +565,131 @@ export function diagnoseVoice(lang = "hi"): Promise<VoiceDiag[]> {
   return Promise.all([micP, svcP]).then(([mic, svc]) => [...out, mic, svc]);
 }
 
+/**
+ * On-device listening (Nirman "local Whisper" pattern, in-browser).
+ * Same contract as the other engines: MediaRecorder capture with the same
+ * 1.5 s energy-VAD silence rule, then local transcription — no Google, no
+ * keys, works offline after the one-time model download.
+ */
+export function startListeningLocal(h: ListenHandlers): () => void {
+  const ui = h.uiLang ?? h.lang ?? "hi";
+  const lang = h.lang ?? "hi";
+  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    h.onError?.(listenErrorText(ui, "unsupported"), "unsupported");
+    return () => {};
+  }
+  let stopped = false;
+  let stream: MediaStream | null = null;
+  let rec: MediaRecorder | null = null;
+  let analyser: AnalyserNode | null = null;
+  let raf = 0;
+  let silenceTimer: ReturnType<typeof setTimeout> | null = null;
+  let startedAt = 0;
+  const chunks: BlobPart[] = [];
+  const silenceMs = h.silenceMs ?? 1500;
+
+  const cleanup = () => {
+    if (silenceTimer) clearTimeout(silenceTimer);
+    cancelAnimationFrame(raf);
+    try {
+      rec?.stop();
+    } catch {
+      /* already stopped */
+    }
+    stream?.getTracks().forEach((t) => t.stop());
+  };
+
+  const finish = async () => {
+    if (stopped) return;
+    stopped = true;
+    cleanup();
+    if (chunks.length === 0) {
+      h.onError?.(listenErrorText(ui, "empty-heard"), "empty-heard");
+      return;
+    }
+    h.onInterim?.("…");
+    try {
+      const { blobToPcm16k, transcribePcm } = await import("./whisper-local");
+      const blob = new Blob(chunks, { type: rec?.mimeType || "audio/webm" });
+      const pcm = await blobToPcm16k(blob);
+      if (stopped && pcm.length === 0) return;
+      const { text, lang: heard } = await transcribePcm(pcm, lang);
+      h.onFinal?.(text, 0.8);
+      void heard;
+    } catch {
+      h.onError?.(listenErrorText(ui, "transcribe-fail"), "transcribe-fail");
+    }
+  };
+
+  const armSilence = () => {
+    if (silenceTimer) clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(() => void finish(), silenceMs);
+  };
+
+  navigator.mediaDevices
+    .getUserMedia({ audio: true })
+    .then((s) => {
+      if (stopped) {
+        s.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream = s;
+      startedAt = Date.now();
+      const mime = ["audio/webm", "audio/mp4"].find(
+        (m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)
+      );
+      rec = new MediaRecorder(s, mime ? { mimeType: mime } : undefined);
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          chunks.push(e.data);
+          h.onInterim?.("…");
+        }
+      };
+      rec.start(250);
+      const Ctx =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) {
+        armSilence();
+        return;
+      }
+      const ctx = new Ctx();
+      const src = ctx.createMediaStreamSource(s);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        if (stopped) {
+          void ctx.close().catch(() => {});
+          return;
+        }
+        // Don't cut elders off before they start: grace period after mic open.
+        if (Date.now() - startedAt < 2500) {
+          raf = requestAnimationFrame(tick);
+          return;
+        }
+        analyser!.getByteTimeDomainData(buf);
+        let energy = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = (buf[i] - 128) / 128;
+          energy += v * v;
+        }
+        if (energy / buf.length > 0.002) armSilence();
+        raf = requestAnimationFrame(tick);
+      };
+      armSilence();
+      tick();
+    })
+    .catch(() => {
+      h.onError?.(listenErrorText(ui, "mic-denied"), "mic-denied");
+    });
+
+  return () => {
+    if (!stopped) void finish();
+    stopped = true;
+  };
+}
 /**
  * Live mic level meter (0..1) while the browser recognizer runs.
  * Lets the user SEE audio arriving — a flat line means the wrong input
