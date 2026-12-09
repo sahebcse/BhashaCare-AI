@@ -16,7 +16,10 @@ import {
   startListeningAuto as startListening,
   stopSpeaking,
   speak,
+  diagnoseVoice,
+  listenErrorText,
   type ListenHandlers,
+  type VoiceDiag,
 } from "@/lib/voice";
 import { followUpText } from "@/lib/i18n";
 import type { ParseResult } from "@/lib/parse-hinglish";
@@ -41,6 +44,8 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
   const [caseId, setCaseId] = useState<string | null>(null);
+  const [diag, setDiag] = useState<VoiceDiag[] | null>(null);
+  const [diagBusy, setDiagBusy] = useState(false);
   const stopRef = useRef<(() => void) | null>(null);
   const consultRef = useRef<HTMLDivElement>(null);
 
@@ -91,6 +96,9 @@ export default function Home() {
       needLogin("/");
       return;
     }
+    // Guard: never run two recognizers — the second start() throws and the
+    // first dies with 'aborted', which used to surface as a mystery error.
+    stopRef.current?.();
     stopSpeaking();
     setError(null);
     setParse(null);
@@ -362,6 +370,47 @@ export default function Home() {
                 </Button>
               </div>
             </Card>
+
+            {/* Mic self-diagnosis: pinpoints blocked mic vs dead service */}
+            <details className="rounded-2xl border border-slate-200 bg-white p-4">
+              <summary className="cursor-pointer text-sm font-bold text-teal-800">
+                🔧 {tr("diag.title")}
+              </summary>
+              <div className="mt-2 flex flex-col gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={diagBusy}
+                  onClick={() => {
+                    setDiagBusy(true);
+                    setDiag(null);
+                    void diagnoseVoice(user?.lang ?? lang).then((d) => {
+                      setDiag(d);
+                      setDiagBusy(false);
+                    });
+                  }}
+                >
+                  {diagBusy ? tr("diag.checking") : tr("diag.run")}
+                </Button>
+                {diag && (
+                  <ul className="flex flex-col gap-1 text-sm" aria-live="polite">
+                    {diag.map((d) => (
+                      <li key={d.key} className={d.pass ? "text-teal-800" : "text-red-800"}>
+                        <span aria-hidden>{d.pass ? "✓ " : "✗ "}</span>
+                        <span className="font-semibold">{tr(`diag.${d.key}`)}</span>
+                        {!d.pass && d.detail !== "ok" && (
+                          <span> — {listenErrorText(lang, d.detail)}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {diag?.some((d) => d.key === "service" && !d.pass && d.detail === "service-down") && (
+                  <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" lang={lang}>
+                    {tr("diag.hintBlocker")}
+                  </p>
+                )}
+              </div>
+            </details>
           </>
         )}
       </div>

@@ -105,6 +105,8 @@ export default function CallsPage() {
       setListening(false);
       return;
     }
+    setMicError("");
+    stopRef.current?.();
     setListening(true);
     stopRef.current = startListening({
       lang,

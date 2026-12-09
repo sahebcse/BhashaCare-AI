@@ -436,6 +436,115 @@ export function startListeningWispr(h: ListenHandlers): () => void {
   };
 }
 
+export interface VoiceDiag {
+  key: "secure" | "recognizer" | "microphone" | "service";
+  pass: boolean;
+  detail: ListenErrorKind | "ok";
+}
+
+/**
+ * 10-second self-diagnosis for "mic not working" loops. Each step is
+ * independent and fail-safe (jsdom/old browsers just report failures).
+ * The service probe runs a real 4 s recognition: silence is FINE here —
+ * we only care whether the service answers or errors, and with what kind.
+ */
+export function diagnoseVoice(lang = "hi"): Promise<VoiceDiag[]> {
+  const out: VoiceDiag[] = [];
+  if (typeof window === "undefined") {
+    return Promise.resolve([
+      { key: "secure", pass: false, detail: "unsupported" },
+      { key: "recognizer", pass: false, detail: "unsupported" },
+      { key: "microphone", pass: false, detail: "unsupported" },
+      { key: "service", pass: false, detail: "unsupported" },
+    ]);
+  }
+  out.push({
+    key: "secure",
+    pass: window.isSecureContext !== false,
+    detail: window.isSecureContext !== false ? "ok" : "unsupported",
+  });
+  const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+  if (!Ctor) {
+    out.push(
+      { key: "recognizer", pass: false, detail: "unsupported" },
+      { key: "microphone", pass: false, detail: "unsupported" },
+      { key: "service", pass: false, detail: "unsupported" }
+    );
+    return Promise.resolve(out);
+  }
+  out.push({ key: "recognizer", pass: true, detail: "ok" });
+
+  const micP: Promise<VoiceDiag> =
+    !navigator.mediaDevices?.getUserMedia
+      ? Promise.resolve({ key: "microphone", pass: false, detail: "unsupported" })
+      : navigator.mediaDevices
+          .getUserMedia({ audio: true })
+          .then((s) => {
+            s.getTracks().forEach((t) => t.stop());
+            return { key: "microphone", pass: true, detail: "ok" } as VoiceDiag;
+          })
+          .catch(() => ({ key: "microphone", pass: false, detail: "mic-denied" }) as VoiceDiag);
+
+  // Service probe: short recognition that we stop ourselves. Any final
+  // transcript OR clean end = service alive. onerror kind = the diagnosis.
+  const svcP = new Promise<VoiceDiag>((resolve) => {
+    let done = false;
+    const finish = (d: VoiceDiag) => {
+      if (!done) {
+        done = true;
+        resolve(d);
+      }
+    };
+    try {
+      const rec = new Ctor();
+      rec.lang = speechLang(lang);
+      rec.continuous = false;
+      rec.interimResults = false;
+      const timer = setTimeout(() => {
+        try {
+          rec.stop();
+        } catch {
+          /* noop */
+        }
+        // Clean stop with no error = service answered (silence is fine).
+        setTimeout(() => finish({ key: "service", pass: true, detail: "ok" }), 600);
+      }, 4000);
+      rec.onresult = () => {
+        clearTimeout(timer);
+        try {
+          rec.stop();
+        } catch {
+          /* noop */
+        }
+        finish({ key: "service", pass: true, detail: "ok" });
+      };
+      rec.onerror = (ev: SpeechRecognitionErrorEvent) => {
+        clearTimeout(timer);
+        const kind = ev?.error;
+        if (kind === "aborted" || kind === "no-speech") {
+          // Service responded (it heard silence) — that IS reachable.
+          finish({ key: "service", pass: true, detail: "ok" });
+        } else if (kind === "not-allowed" || kind === "service-not-allowed") {
+          finish({ key: "service", pass: false, detail: "mic-denied" });
+        } else if (kind === "audio-capture") {
+          finish({ key: "service", pass: false, detail: "mic-busy" });
+        } else {
+          finish({ key: "service", pass: false, detail: "service-down" });
+        }
+      };
+      rec.onend = () => {
+        clearTimeout(timer);
+        finish({ key: "service", pass: true, detail: "ok" });
+      };
+      rec.start();
+    } catch {
+      finish({ key: "service", pass: false, detail: "mic-denied" });
+    }
+  });
+
+  return Promise.all([micP, svcP]).then(([mic, svc]) => [...out, mic, svc]);
+}
+
 /**
  * Live mic level meter (0..1) while the browser recognizer runs.
  * Lets the user SEE audio arriving — a flat line means the wrong input

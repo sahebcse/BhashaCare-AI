@@ -17,6 +17,12 @@ describe("voice errors speak the UI language (never hardcoded Hindi)", () => {
     expect(listenErrorText("hi", "no-speech")).toContain("सुन");
     expect(listenErrorText("xx", "no-speech")).toContain("couldn't hear");
   });
+  it("diagnoseVoice degrades gracefully with no browser APIs (jsdom)", async () => {
+    const { diagnoseVoice } = await import("@/lib/voice");
+    const d = await diagnoseVoice("en");
+    expect(d.map((x) => x.key)).toEqual(["secure", "recognizer", "microphone", "service"]);
+    expect(d.every((x) => x.pass === false)).toBe(true);
+  });
   it("every kind has all 6 languages", () => {
     const kinds = [
       "unsupported", "mic-denied", "mic-busy", "no-speech", "service-down",

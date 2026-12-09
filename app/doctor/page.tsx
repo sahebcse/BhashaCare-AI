@@ -124,6 +124,7 @@ export default function DoctorPage() {
         : queue;
 
   const dictate = () => {
+    stopRef.current?.();
     stopSpeaking();
     setError(null);
     setRx(null);
