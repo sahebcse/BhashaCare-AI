@@ -31,6 +31,7 @@ export default function CallsPage() {
   const [interim, setInterim] = useState("");
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [micError, setMicError] = useState("");
   const stopRef = useRef<(() => void) | null>(null);
 
   const load = useCallback(async () => {
@@ -107,12 +108,17 @@ export default function CallsPage() {
     setListening(true);
     stopRef.current = startListening({
       lang,
+      uiLang: lang,
       onInterim: setInterim,
       onFinal: (t) => {
         setListening(false);
+        setMicError("");
         void sendTurn(t);
       },
-      onError: () => setListening(false),
+      onError: (msg) => {
+        setListening(false);
+        setMicError(msg);
+      },
     });
   };
 
@@ -167,6 +173,11 @@ export default function CallsPage() {
                 {listening ? tr("home.listening") : tr("calls.active")}
               </p>
               {interim && <p className="text-sm italic text-slate-500">{interim}</p>}
+              {micError && (
+                <p className="rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-900" lang={lang}>
+                  {micError}
+                </p>
+              )}
               <div className="mt-2 flex gap-2">
                 <button
                   type="button"

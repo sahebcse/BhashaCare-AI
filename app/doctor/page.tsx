@@ -132,6 +132,7 @@ export default function DoctorPage() {
     setListening(true);
     stopRef.current = startListening({
       lang: user?.lang ?? lang,
+      uiLang: lang,
       onInterim: setInterim,
       onFinal: (text) => {
         setListening(false);

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { detectLang } from "@/lib/lang-detect";
 import { maskSecrets, hasBareCode } from "@/lib/pii";
+import { listenErrorText } from "@/lib/voice";
 import {
   readAnswer,
   checkRedFlag,
@@ -9,6 +10,25 @@ import {
   type CallTurn,
 } from "@/lib/call-engine";
 import { validateRxDraft } from "@/lib/rx-validate";
+
+describe("voice errors speak the UI language (never hardcoded Hindi)", () => {
+  it("no-speech localises en/hi; unknown lang falls back to English", () => {
+    expect(listenErrorText("en", "no-speech")).toContain("couldn't hear");
+    expect(listenErrorText("hi", "no-speech")).toContain("सुन");
+    expect(listenErrorText("xx", "no-speech")).toContain("couldn't hear");
+  });
+  it("every kind has all 6 languages", () => {
+    const kinds = [
+      "unsupported", "mic-denied", "mic-busy", "no-speech", "service-down",
+      "key-not-set", "empty-heard", "transcribe-fail", "net-fail",
+    ] as const;
+    for (const k of kinds) {
+      for (const l of ["en", "hi", "bn", "mr", "te", "ta"]) {
+        expect(listenErrorText(l, k).length).toBeGreaterThan(10);
+      }
+    }
+  });
+});
 
 describe("lang-detect (BranchVoice pattern)", () => {
   it("Devanagari Hindi wins over English loanwords", () => {

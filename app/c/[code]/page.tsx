@@ -16,7 +16,7 @@ import { LANGS, speechLang } from "@/lib/i18n";
  * spoken language per utterance and carry it into the patient screen.
  */
 export default function ClinicEntry() {
-  const { tr, setLang } = useI18n();
+  const { tr, lang, setLang } = useI18n();
   const { user } = useMockUser();
   const [heard, setHeard] = useState("");
   const [detected, setDetected] = useState<DetectedLang | null>(null);
@@ -27,6 +27,7 @@ export default function ClinicEntry() {
     setListening(true);
     const stop = startListening({
       lang: "hi",
+      uiLang: lang,
       onFinal: (t) => {
         setListening(false);
         setHeard(t);

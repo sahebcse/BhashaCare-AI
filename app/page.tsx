@@ -99,6 +99,7 @@ export default function Home() {
     setPhase("listening");
     stopRef.current = startListening({
       lang: user.lang ?? lang,
+      uiLang: lang,
       onInterim: setInterim,
       onFinal: handleFinal,
       onError: (msg) => {

@@ -60,12 +60,15 @@ interface SpeechRecognitionResultList {
 interface SpeechRecognitionEvent extends Event {
   results: SpeechRecognitionResultList;
 }
+interface SpeechRecognitionErrorEvent extends Event {
+  error: string;
+}
 interface SpeechRecognitionInstance extends EventTarget {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
   onresult: ((ev: SpeechRecognitionEvent) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((ev: SpeechRecognitionErrorEvent) => void) | null;
   onend: (() => void) | null;
   start(): void;
   stop(): void;
@@ -85,23 +88,121 @@ export function isVoiceSupported(): boolean {
   );
 }
 
+export type ListenErrorKind =
+  | "unsupported"
+  | "mic-denied"
+  | "mic-busy"
+  | "no-speech"
+  | "service-down"
+  | "key-not-set"
+  | "empty-heard"
+  | "transcribe-fail"
+  | "net-fail";
+
+/** Error strings in the USER'S UI language (never hardcoded Hindi).
+ *  `lang` = recognition language; `uiLang` = message language. */
+const LISTEN_ERRORS: Record<ListenErrorKind, Record<string, string>> = {
+  unsupported: {
+    en: "Voice input isn't supported in this browser. Please use Chrome — or type below.",
+    hi: "इस ब्राउज़र में आवाज़ समर्थित नहीं है। कृपया Chrome इस्तेमाल करें — या नीचे लिखें।",
+    bn: "এই ব্রাউজারে ভয়েস সমর্থিত নয়। Chrome ব্যবহার করুন — বা নিচে লিখুন।",
+    mr: "या ब्राउझरमध्ये आवाज समर्थित नाही. कृपया Chrome वापरा — किंवा खाली लिहा.",
+    te: "ఈ బ్రౌజర్లో వాయిస్ మద్దతు లేదు. Chrome వాడండి — లేదా కింద రాయండి.",
+    ta: "இந்த உலாவியில் குரல் ஆதரவு இல்லை. Chrome-ஐப் பயன்படுத்துங்கள் — அல்லது கீழே எழுதுங்கள்.",
+  },
+  "mic-denied": {
+    en: "Microphone is blocked. Tap the mic icon in the browser address bar to allow it, then try again.",
+    hi: "माइक बंद है। ब्राउज़र के एड्रेस बार में माइक आइकन दबाकर अनुमति दें, फिर कोशिश करें।",
+    bn: "মাইক্রোফোন বন্ধ আছে। ব্রাউজার অ্যাড্রেস বারে মাইক আইকনে চাপ দিয়ে অনুমতি দিন।",
+    mr: "मायक बंद आहे. ब्राउझर अॅड्रेस बारमधील मायक आयकन दाबून परवानगी द्या.",
+    te: "మైక్ బ్లాక్ అయింది. బ్రౌజర్ అడ్రస్ బార్లో మైక్ ఐకాన్ నొక్కి అనుమతి ఇవ్వండి.",
+    ta: "மைக் தடுக்கப்பட்டுள்ளது. உலாவி முகவரிப் பட்டியில் மைக் ஐகானைத் தட்டி அனுமதியுங்கள்.",
+  },
+  "mic-busy": {
+    en: "Microphone is busy in another app. Close that app and try again — or type below.",
+    hi: "माइक किसी और ऐप में व्यस्त है। वह ऐप बंद करके फिर कोशिश करें — या नीचे लिखें।",
+    bn: "মাইক্রোফোন অন্য অ্যাপে ব্যস্ত। সেই অ্যাপ বন্ধ করে আবার চেষ্টা করুন।",
+    mr: "मायक दुसऱ्या अॅपमध्ये व्यस्त आहे. ते अॅप बंद करून पुन्हा प्रयत्न करा.",
+    te: "మైక్ మరో యాప్లో బిజీగా ఉంది. ఆ యాప్ మూసి మళ్లీ ప్రయత్నించండి.",
+    ta: "மைக் வேறு செயலியில் பிஸியாக உள்ளது. அதை மூடிவிட்டு மீண்டும் முயலுங்கள்.",
+  },
+  "no-speech": {
+    en: "I couldn't hear anything. Speak louder and closer to the mic, check it's the right device, then try again — or type below.",
+    hi: "माफ़ कीजिए, कुछ सुनाई नहीं दिया। माइक के पास ज़ोर से बोलें, सही डिवाइस जाँचें, फिर कोशिश करें — या नीचे लिखें।",
+    bn: "দুঃখিত, কিছু শোনা যায়নি। মাইকের কাছে জোরে বলুন, সঠিক ডিভাইস কিনা দেখুন।",
+    mr: "माफ करा, काही ऐकू आले नाही. मायकजवळ मोठ्याने बोला, योग्य डिव्हाइस तपासा.",
+    te: "క్షమించండి, ఏమీ వినబడలేదు. మైక్ దగ్గర గట్టిగా మాట్లాడండి, సరైన డివైస్ చూడండి.",
+    ta: "மன்னிக்கவும், எதுவும் கேட்கவில்லை. மைக்கிற்கு அருகில் உரக்கப் பேசுங்கள், சரியான சாதனமா எனப் பாருங்கள்.",
+  },
+  "service-down": {
+    en: "Speech service unreachable (it needs internet). Check your connection — or type below.",
+    hi: "स्पीच सेवा नहीं पहुँच रही (इंटरनेट चाहिए)। कनेक्शन जाँचें — या नीचे लिखें।",
+    bn: "স্পিচ পরিষেবা পাওয়া যাচ্ছে না (ইন্টারনেট দরকার)। সংযোগ দেখুন — বা নিচে লিখুন।",
+    mr: "स्पीच सेवा उपलब्ध नाही (इंटरनेट हवे). कनेक्शन तपासा — किंवा खाली लिहा.",
+    te: "స్పీచ్ సేవ అందుబాటులో లేదు (ఇంటర్నెట్ కావాలి). కనెక్షన్ చూడండి — లేదా కింద రాయండి.",
+    ta: "பேச்சு சேவை கிடைக்கவில்லை (இணையம் தேவை). இணைப்பைப் பாருங்கள் — அல்லது கீழே எழுதுங்கள்.",
+  },
+  "key-not-set": {
+    en: "Voice key not set — staying in free browser mode.",
+    hi: "वॉइस key सेट नहीं है — मुफ़्त ब्राउज़र मोड में ही हैं।",
+    bn: "ভয়েস key সেট নেই — বিনামূল্যের ব্রাউজার মোডেই আছি।",
+    mr: "व्हॉइस key सेट नाही — मोफत ब्राउझर मोडमध्येच आहोत.",
+    te: "వాయిస్ key సెట్ చేయలేదు — ఉచిత బ్రౌజర్ మోడ్లోనే ఉన్నాం.",
+    ta: "குரல் key அமைக்கப்படவில்லை — இலவச உலாவி முறையிலேயே இருக்கிறோம்.",
+  },
+  "empty-heard": {
+    en: "Nothing was recorded — please speak, then pause, and try again.",
+    hi: "कुछ रिकॉर्ड नहीं हुआ — कृपया बोलें, फिर रुकें, और कोशिश करें।",
+    bn: "কিছুই রেকর্ড হয়নি — বলুন, থামুন, আবার চেষ্টা করুন।",
+    mr: "काहीही रेकॉर्ड झाले नाही — कृपया बोला, थांबा, पुन्हा प्रयत्न करा.",
+    te: "ఏమీ రికార్డ్ కాలేదు — మాట్లాడి, ఆగి, మళ్లీ ప్రయత్నించండి.",
+    ta: "எதுவும் பதிவாகவில்லை — பேசி, நிறுத்தி, மீண்டும் முயலுங்கள்.",
+  },
+  "transcribe-fail": {
+    en: "Couldn't understand that — please speak clearly and try again.",
+    hi: "समझ नहीं आया — कृपया साफ़ बोलें और फिर कोशिश करें।",
+    bn: "বোঝা যায়নি — পরিষ্কার করে বলে আবার চেষ্টা করুন।",
+    mr: "समजले नाही — कृपया स्पष्ट बोला आणि पुन्हा प्रयत्न करा.",
+    te: "అర్థం కాలేదు — స్పష్టంగా మాట్లాడి మళ్లీ ప్రయత్నించండి.",
+    ta: "புரியவில்லை — தெளிவாகப் பேசி மீண்டும் முயலுங்கள்.",
+  },
+  "net-fail": {
+    en: "Network trouble — please check your connection and try again.",
+    hi: "नेटवर्क में दिक्कत — कृपया कनेक्शन जाँचें और फिर कोशिश करें।",
+    bn: "নেটওয়ার্ক সমস্যা — সংযোগ দেখে আবার চেষ্টা করুন।",
+    mr: "नेटवर्क अडचण — कृपया कनेक्शन तपासून पुन्हा प्रयत्न करा.",
+    te: "నెట్వర్క్ సమస్య — కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.",
+    ta: "பிணையச் சிக்கல் — இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.",
+  },
+};
+
+export function listenErrorText(uiLang: string | undefined, kind: ListenErrorKind): string {
+  const pack = LISTEN_ERRORS[kind];
+  const l = (uiLang ?? "hi").split("-")[0];
+  return pack[l] ?? pack.en;
+}
+
 export interface ListenHandlers {
+  /** Recognition language (profile language — what the user will SPEAK). */
   lang?: string;
+  /** Message language (UI language — what the user READS). Defaults to lang. */
+  uiLang?: string;
   /** 1.5 s silence auto-finalize so elderly aren't cut off mid-thought. */
   silenceMs?: number;
   onInterim?: (text: string) => void;
   onFinal?: (text: string, confidence: number) => void;
-  onError?: (messageHi: string) => void;
+  onError?: (message: string) => void;
 }
 
 export function startListening(h: ListenHandlers): () => void {
+  const ui = h.uiLang ?? h.lang ?? "hi";
   if (typeof window === "undefined") {
-    h.onError?.("इस ब्राउज़र में आवाज़ समर्थित नहीं है। कृपया Chrome इस्तेमाल करें।");
+    h.onError?.(listenErrorText(ui, "unsupported"));
     return () => {};
   }
   const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
   if (!Ctor) {
-    h.onError?.("इस ब्राउज़र में आवाज़ समर्थित नहीं है। कृपया Chrome इस्तेमाल करें।");
+    h.onError?.(listenErrorText(ui, "unsupported"));
     return () => {};
   }
   const rec = new Ctor();
@@ -150,8 +251,23 @@ export function startListening(h: ListenHandlers): () => void {
     }, silenceMs);
   };
 
-  rec.onerror = () => {
-    if (!stopped) h.onError?.("माफ़ कीजिए, सुन नहीं पाया। कृपया फिर से बोलें।");
+  // Typed errors (not a single generic message): 'aborted' fires on
+  // programmatic stop() — just go idle, don't scare the user.
+  rec.onerror = (ev: SpeechRecognitionErrorEvent) => {
+    if (stopped) return;
+    const kind = ev?.error;
+    if (kind === "aborted") return;
+    if (kind === "not-allowed" || kind === "service-not-allowed") {
+      h.onError?.(listenErrorText(ui, "mic-denied"));
+    } else if (kind === "audio-capture") {
+      h.onError?.(listenErrorText(ui, "mic-busy"));
+    } else if (kind === "network") {
+      h.onError?.(listenErrorText(ui, "service-down"));
+    } else {
+      // 'no-speech', 'language-not-supported', 'bad-grammar', unknown —
+      // the mic heard nothing usable; say so plainly in the UI language.
+      h.onError?.(listenErrorText(ui, "no-speech"));
+    }
   };
   rec.onend = () => {
     // Recognition can end before the silence timer fires (early cutoff):
@@ -165,7 +281,7 @@ export function startListening(h: ListenHandlers): () => void {
   try {
     rec.start();
   } catch {
-    h.onError?.("माइक शुरू नहीं हुआ। कृपया अनुमति दें और फिर कोशिश करें।");
+    h.onError?.(listenErrorText(ui, "mic-denied"));
   }
   return stop;
 }
@@ -205,8 +321,9 @@ export function detectConfirm(text: string): "yes" | "no" | null {
  * Same ListenHandlers contract as startListening — callers just swap the fn.
  */
 export function startListeningWispr(h: ListenHandlers): () => void {
+  const ui = h.uiLang ?? h.lang ?? "hi";
   if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-    h.onError?.("इस ब्राउज़र में रिकॉर्डिंग समर्थित नहीं है।");
+    h.onError?.(listenErrorText(ui, "unsupported"));
     return () => {};
   }
   let stopped = false;
@@ -234,7 +351,7 @@ export function startListeningWispr(h: ListenHandlers): () => void {
     stopped = true;
     cleanup();
     if (chunks.length === 0) {
-      h.onError?.("कुछ सुनाई नहीं दिया — कृपया फिर से बोलें।");
+      h.onError?.(listenErrorText(ui, "empty-heard"));
       return;
     }
     const blob = new Blob(chunks, { type: rec?.mimeType || "audio/webm" });
@@ -246,15 +363,13 @@ export function startListeningWispr(h: ListenHandlers): () => void {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.transcript) {
         h.onError?.(
-          res.status === 503
-            ? "Wispr key सेट नहीं है — ब्राउज़र मोड इस्तेमाल हो रहा है।"
-            : "समझ नहीं आया — कृपया फिर से बोलें।"
+          listenErrorText(ui, res.status === 503 ? "key-not-set" : "transcribe-fail")
         );
         return;
       }
       h.onFinal?.(String(data.transcript), typeof data.confidence === "number" ? data.confidence : 0.85);
     } catch {
-      h.onError?.("नेटवर्क में दिक्कत — कृपया फिर से बोलें।");
+      h.onError?.(listenErrorText(ui, "net-fail"));
     }
   };
 
@@ -312,11 +427,75 @@ export function startListeningWispr(h: ListenHandlers): () => void {
       tick();
     })
     .catch(() => {
-      h.onError?.("माइक की अनुमति नहीं मिली।");
+      h.onError?.(listenErrorText(ui, "mic-denied"));
     });
 
   return () => {
     if (!stopped) void finish();
     stopped = true;
+  };
+}
+
+/**
+ * Live mic level meter (0..1) while the browser recognizer runs.
+ * Lets the user SEE audio arriving — a flat line means the wrong input
+ * device or a dead mic, which is the #1 cause of repeated "can't hear"
+ * errors. Runs getUserMedia in parallel; the recognizer is untouched.
+ */
+export function monitorMicLevel(
+  onLevel: (level: number) => void,
+  onFail?: () => void
+): () => void {
+  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    onFail?.();
+    return () => {};
+  }
+  let stopped = false;
+  let raf = 0;
+  let stream: MediaStream | null = null;
+  let ctx: AudioContext | null = null;
+  navigator.mediaDevices
+    .getUserMedia({ audio: true })
+    .then((s) => {
+      if (stopped) {
+        s.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream = s;
+      const Ctor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) {
+        onFail?.();
+        return;
+      }
+      ctx = new Ctor();
+      const src = ctx.createMediaStreamSource(s);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        if (stopped) {
+          void ctx?.close().catch(() => {});
+          return;
+        }
+        analyser.getByteTimeDomainData(buf);
+        let energy = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = (buf[i] - 128) / 128;
+          energy += v * v;
+        }
+        onLevel(Math.min(1, Math.sqrt(energy / buf.length) * 4));
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    })
+    .catch(() => onFail?.());
+  return () => {
+    stopped = true;
+    cancelAnimationFrame(raf);
+    stream?.getTracks().forEach((t) => t.stop());
+    void ctx?.close().catch(() => {});
   };
 }
