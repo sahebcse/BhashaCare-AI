@@ -612,10 +612,12 @@ export function startListeningLocal(h: ListenHandlers): () => void {
       const { blobToPcm16k, transcribePcm } = await import("./whisper-local");
       const blob = new Blob(chunks, { type: rec?.mimeType || "audio/webm" });
       const pcm = await blobToPcm16k(blob);
-      if (stopped && pcm.length === 0) return;
-      const { text, lang: heard } = await transcribePcm(pcm, lang);
+      if (pcm.length === 0) {
+        h.onError?.(listenErrorText(ui, "empty-heard"), "empty-heard");
+        return;
+      }
+      const { text } = await transcribePcm(pcm, lang);
       h.onFinal?.(text, 0.8);
-      void heard;
     } catch {
       h.onError?.(listenErrorText(ui, "transcribe-fail"), "transcribe-fail");
     }

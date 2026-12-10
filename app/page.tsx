@@ -52,6 +52,7 @@ export default function Home() {
   const [preDone, setPreDone] = useState(false);
   const stopRef = useRef<(() => void) | null>(null);
   const consultRef = useRef<HTMLDivElement>(null);
+  const progOffRef = useRef<(() => void) | null>(null);
 
   const needLogin = (dest?: string) => {
     router.push(`/login?next=${encodeURIComponent(dest ?? "/")}`);
@@ -83,6 +84,7 @@ export default function Home() {
   };
 
   const handleFinal: ListenHandlers["onFinal"] = (text, confidence) => {
+    progOffRef.current?.();
     setInterim("");
     setFinalText(text);
     // Confidence gate (plan.md §3): never guess on weak audio.
@@ -106,6 +108,7 @@ export default function Home() {
     stopSpeaking();
     setError(null);
     setParse(null);
+    setPrePct(null);
     setFinalText("");
     setInterim("");
     setPhase("listening");
@@ -114,8 +117,15 @@ export default function Home() {
       uiLang: lang,
       onInterim: setInterim,
       onFinal: handleFinal,
-      onEngine: (e) => setEngine(e),
+      onEngine: (e) => {
+        setEngine(e);
+        if (e === "on-device") {
+          progOffRef.current?.();
+          progOffRef.current = onWhisperProgress((p) => setPrePct(p));
+        }
+      },
       onError: (msg) => {
+        progOffRef.current?.();
         setPhase("idle");
         setError(msg);
       },
@@ -349,7 +359,11 @@ export default function Home() {
 
               {phase === "listening" && (
                 <p className="text-center text-sm text-slate-500" lang={lang}>
-                  {engine === "on-device" ? `📴 ${tr("home.ondevice")}` : tr("home.listening")}
+                  {engine === "on-device"
+                    ? prePct !== null && prePct < 100
+                      ? `${tr("diag.preloading")} ${prePct}%`
+                      : `📴 ${tr("home.ondevice")} · ${tr("home.parsing")}`
+                    : tr("home.listening")}
                 </p>
               )}
 
