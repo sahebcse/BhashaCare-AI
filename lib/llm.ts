@@ -1,0 +1,171 @@
+/**
+ * LLM understanding layer (server-only — never import from client code).
+ * Default model is a free OpenAI-compatible endpoint (OpenCode inference);
+ * any OpenAI chat-completions URL works via env. The local Hinglish parser
+ * stays the default and the fallback — LLM only *enriches* understanding
+ * of code-mixed / multi-language speech, never gates the demo.
+ *
+ *   LLM_API_KEY     Bearer token (oc_* for inference, sk-* for OpenAI, …)
+ *   LLM_BASE_URL    default https://opencode.ai/inference/openai/v1
+ *   LLM_MODEL       default deepseek-v4.1-flash-free (free tier)
+ */
+
+export class LlmError extends Error {
+  readonly code: "not-configured" | "bad-payload" | "upstream";
+  constructor(code: LlmError["code"], message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export interface LlmEnv {
+  LLM_API_KEY?: string;
+  LLM_BASE_URL?: string;
+  LLM_MODEL?: string;
+}
+
+const DEFAULT_BASE_URL = "https://opencode.ai/inference/openai/v1";
+const DEFAULT_MODEL = "deepseek-v4.1-flash-free";
+const TIMEOUT_MS = 20000;
+
+function cfg(env: LlmEnv): { key: string; base: string; model: string } {
+  const key = env.LLM_API_KEY?.trim();
+  if (!key) throw new LlmError("not-configured", "LLM_API_KEY not set");
+  const base = (env.LLM_BASE_URL?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "");
+  const model = env.LLM_MODEL?.trim() || DEFAULT_MODEL;
+  return { key, base, model };
+}
+
+export interface ChatMessage {
+  role: "system" | "user";
+  content: string;
+}
+
+/** Minimal OpenAI-compatible chat call with timeout. Returns raw text. */
+export async function chatComplete(
+  messages: ChatMessage[],
+  env: LlmEnv = process.env as LlmEnv
+): Promise<string> {
+  const { key, base, model } = cfg(env);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${base}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, messages, temperature: 0, max_tokens: 600 }),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    throw new LlmError("upstream", `could not reach LLM: ${String(e).slice(0, 120)}`);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (res.status === 401 || res.status === 403) {
+    throw new LlmError("upstream", "LLM rejected the API key (401/403)");
+  }
+  if (!res.ok) throw new LlmError("upstream", `LLM error ${res.status}`);
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    throw new LlmError("upstream", "LLM returned non-JSON");
+  }
+  const text = (json as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]
+    ?.message?.content;
+  if (typeof text !== "string" || !text.trim()) {
+    throw new LlmError("upstream", "empty LLM reply");
+  }
+  return text;
+}
+
+/** Extract the first {...} JSON object from model chatter. */
+export function extractJsonObject(text: string): unknown {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new LlmError("bad-payload", "no JSON in LLM reply");
+  try {
+    return JSON.parse(text.slice(start, end + 1));
+  } catch {
+    throw new LlmError("bad-payload", "LLM JSON unparseable");
+  }
+}
+
+const SYMPTOM_SYSTEM = `You are a clinical triage assistant for rural India. Patients speak Hindi, Hinglish, Bengali, Marathi, Telugu, Tamil or English, often code-mixed ("Mera BP high hai aur chakkar aa raha hai"). Read the transcript and reply with ONLY a JSON object, no other text:
+{"symptoms":[{"key":"<one of: fever|cold|cough|headache|bodyache|stomach|dizziness|bp|sugar|vomit|loose-motion|throat|breathing|chest-pain|unconscious|bleeding|accident>"}],"durationDays":<integer or null>,"severity":"LOW"|"MEDIUM"|"HIGH","redFlags":<true if chest-pain|breathing|unconscious|bleeding|accident present>,"followUp":"<one gentle clarifying question in the patient's language>","language":"<hi|en|bn|mr|te|ta>"}
+Severity HIGH only for red-flags. Duration in days (kal raat se = 1, teen din = 3, hafte bhar = 7, aaj se = 0), null if unknown.`;
+
+export interface LlmSymptoms {
+  symptoms: { key: string }[];
+  durationDays: number | null;
+  severity: "LOW" | "MEDIUM" | "HIGH";
+  followUpQ: string;
+  lang: string;
+}
+
+/** Patient side: what did they say, in any language → structured triage. */
+export async function understandSymptoms(
+  transcript: string,
+  env: LlmEnv = process.env as LlmEnv
+): Promise<LlmSymptoms> {
+  const raw = await chatComplete(
+    [
+      { role: "system", content: SYMPTOM_SYSTEM },
+      { role: "user", content: transcript.slice(0, 1000) },
+    ],
+    env
+  );
+  const o = extractJsonObject(raw) as Record<string, unknown>;
+  if (!o || typeof o !== "object" || !Array.isArray(o.symptoms)) {
+    throw new LlmError("bad-payload", "symptom shape wrong");
+  }
+  const sev = o.severity === "HIGH" ? "HIGH" : o.severity === "MEDIUM" ? "MEDIUM" : "LOW";
+  return {
+    symptoms: (o.symptoms as { key?: unknown }[])
+      .filter((s) => typeof s?.key === "string")
+      .map((s) => ({ key: s.key as string })),
+    durationDays:
+      typeof o.durationDays === "number" && o.durationDays >= 0 ? Math.floor(o.durationDays) : null,
+    severity: o.redFlags === true ? "HIGH" : sev,
+    followUpQ: typeof o.followUp === "string" && o.followUp.trim() ? o.followUp.trim() : "",
+    lang: typeof o.language === "string" ? o.language : "hi",
+  };
+}
+
+const RX_SYSTEM = `You are a prescription structuring assistant for Indian doctors. Doctors dictate in Hindi/Hinglish/English ("Paracetamol 650 subah shaam 3 din"). Reply with ONLY a JSON object, no other text:
+{"items":[{"name":"<medicine name as said>","dose":"<e.g. 650mg or null>","freq":"<morning|evening|morning-evening|night|thrice|as-directed>","days":<integer or null>}]}
+Never invent a dose or days — use null when not said. Split multiple medicines into separate items.`;
+
+export interface LlmRxItem {
+  name: string;
+  dose: string | null;
+  freq: string;
+  days: number | null;
+}
+
+/** Doctor side: dictated prescription → structured items (validated downstream). */
+export async function understandPrescription(
+  transcript: string,
+  env: LlmEnv = process.env as LlmEnv
+): Promise<LlmRxItem[]> {
+  const raw = await chatComplete(
+    [
+      { role: "system", content: RX_SYSTEM },
+      { role: "user", content: transcript.slice(0, 1000) },
+    ],
+    env
+  );
+  const o = extractJsonObject(raw) as Record<string, unknown>;
+  if (!o || typeof o !== "object" || !Array.isArray(o.items)) {
+    throw new LlmError("bad-payload", "rx shape wrong");
+  }
+  return (o.items as Record<string, unknown>[])
+    .filter((it) => typeof it?.name === "string" && it.name.trim())
+    .map((it) => ({
+      name: String(it.name).trim(),
+      dose: typeof it.dose === "string" && it.dose.trim() ? it.dose.trim() : null,
+      freq: typeof it.freq === "string" ? it.freq : "as-directed",
+      days: typeof it.days === "number" && it.days > 0 ? Math.floor(it.days) : null,
+    }));
+}

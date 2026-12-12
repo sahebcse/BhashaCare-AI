@@ -90,6 +90,12 @@ export function followUpKeyFor(symptomKeys: string[], severity: Severity): Follo
   return "ask-more";
 }
 
+/** Labels for a symptom key (LLM path reuses the same clinical vocabulary). */
+export function symptomLabels(key: string): { labelHi: string; labelEn: string } | null {
+  const p = SYMPTOM_PATTERNS.find((x) => x.key === key);
+  return p ? { labelHi: p.labelHi, labelEn: p.labelEn } : null;
+}
+
 export function parseHinglish(transcript: string): ParseResult {
   const t = normalize(transcript);
   const symptoms: Symptom[] = [];

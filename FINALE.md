@@ -124,6 +124,9 @@ docker compose up --build     # zero keys, auto-seeds, http://localhost:3000
 # Mock sign-in: patient@demo.in / doctor@demo.in / asha@demo.in / family@demo.in
 ```
 Demo mode with Sarvam free plan: set `SARVAM_API_KEY` in `.env` (see `.env.example`), restart.
+LLM understanding is optional: set `LLM_API_KEY` (+ `LLM_BASE_URL`/`LLM_MODEL`
+for non-default providers — e.g. a Google AI Studio free key if the default
+free tier is quota-capped). Everything works keyless regardless.
 Repo: https://github.com/sahebcse/BhashaCare-AI · Deck: `pitch-deck/BhashaCare.pdf`
 
 ---

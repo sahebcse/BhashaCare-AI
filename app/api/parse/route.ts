@@ -1,8 +1,20 @@
 import { NextResponse } from "next/server";
 import { parseRequestSchema } from "@/lib/validators";
-import { parseHinglish } from "@/lib/parse-hinglish";
+import {
+  parseHinglish,
+  followUpKeyFor,
+  symptomLabels,
+  type ParseResult,
+} from "@/lib/parse-hinglish";
+import { understandSymptoms } from "@/lib/llm";
+import { getProviderFlags } from "@/lib/providers";
 
-/** POST {transcript, lang} → symptoms + severity + follow-up question. Never 500s on bad input. */
+/**
+ * POST {transcript, lang} → symptoms + severity + follow-up question.
+ * LLM understanding when keyed (deepseek free tier by default), validated
+ * against the local clinical vocabulary; local Hinglish parser is always
+ * the fallback AND the keyless default. Never 500s on bad input.
+ */
 export async function POST(req: Request) {
   let body: unknown;
   try {
@@ -12,11 +24,37 @@ export async function POST(req: Request) {
   }
   const parsed = parseRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: "transcript must not be empty" },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "transcript must not be empty" }, { status: 400 });
   }
-  const result = parseHinglish(parsed.data.transcript);
+  const transcript = parsed.data.transcript;
+  if (getProviderFlags().llmConfigured) {
+    try {
+      const u = await understandSymptoms(transcript);
+      const keys = u.symptoms.map((s) => s.key);
+      const symptoms = keys.flatMap((key) => {
+        const labels = symptomLabels(key);
+        return labels ? [{ key, ...labels }] : [];
+      });
+      if (symptoms.length > 0) {
+        const followUpKey = followUpKeyFor(keys, u.severity);
+        const redFlags = symptoms.filter((s) =>
+          ["breathing", "chest-pain", "unconscious", "bleeding", "accident"].includes(s.key)
+        );
+        const result: ParseResult = {
+          symptoms,
+          durationDays: u.durationDays,
+          severity: u.severity,
+          followUpQ: u.followUpQ || parseHinglish(transcript).followUpQ,
+          followUpKey,
+          redFlags,
+        };
+        return NextResponse.json({ ...result, provider: "llm" });
+      }
+      // LLM found nothing usable → local engine decides.
+    } catch {
+      /* fall through to local parser */
+    }
+  }
+  const result = parseHinglish(transcript);
   return NextResponse.json({ ...result, provider: "local" });
 }

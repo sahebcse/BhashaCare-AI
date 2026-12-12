@@ -42,18 +42,18 @@ export function sarvamLang(code: string): string {
   return map[base] ?? "hi-IN";
 }
 
-/** Natural bulbul voice per language (falls back to Meera). */
+/** Natural bulbul voice per language (v3 speaker names — must match model). */
 export function sarvamSpeaker(code: string): string {
   const base = code.split("-")[0].toLowerCase();
   const map: Record<string, string> = {
-    hi: "meera",
-    en: "arthur",
-    bn: "maitreyi",
-    mr: "kavya",
-    te: "pavithra",
-    ta: "anushka",
+    hi: "kavya",
+    en: "shubh",
+    bn: "rupali",
+    mr: "mohit",
+    te: "shruti",
+    ta: "roopa",
   };
-  return map[base] ?? "meera";
+  return map[base] ?? "shubh";
 }
 
 function keyOf(env: Record<string, string | undefined>): string {
@@ -133,9 +133,8 @@ export async function synthesizeWithSarvam(
       headers: { "api-subscription-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
         text: clean,
-        target_language_code: sarvamLang(lang),
+        language_code: sarvamLang(lang),
         speaker: sarvamSpeaker(lang),
-        model: "bulbul:v2",
       }),
     });
   } catch (e) {

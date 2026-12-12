@@ -30,6 +30,8 @@ const DEFAULT_ENV: EnvLike = {
   WISPR_API_URL: process.env.WISPR_API_URL,
   SARVAM_API_KEY: process.env.SARVAM_API_KEY,
   LLM_API_KEY: process.env.LLM_API_KEY,
+  LLM_BASE_URL: process.env.LLM_BASE_URL,
+  LLM_MODEL: process.env.LLM_MODEL,
   TELEPHONY_API_KEY: process.env.TELEPHONY_API_KEY,
   WHATSAPP_API_KEY: process.env.WHATSAPP_API_KEY,
 };

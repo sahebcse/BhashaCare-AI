@@ -16,8 +16,8 @@ describe("sarvam adapter (finale demo, free plan)", () => {
     expect(sarvamLang("hi")).toBe("hi-IN");
     expect(sarvamLang("ta")).toBe("ta-IN");
     expect(sarvamLang("xx")).toBe("hi-IN");
-    expect(sarvamSpeaker("hi")).toBe("meera");
-    expect(sarvamSpeaker("ta")).not.toBe("meera");
+    expect(sarvamSpeaker("hi")).toBe("kavya");
+    expect(sarvamSpeaker("ta")).not.toBe("kavya");
   });
 
   it("throws not-configured without a key (never calls network)", async () => {
@@ -82,7 +82,7 @@ describe("sarvam adapter (finale demo, free plan)", () => {
     expect(out.audioBase64).toBe("QUJD");
     const [, opts] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
     const body = JSON.parse(opts.body) as Record<string, string>;
-    expect(body.target_language_code).toBe("ta-IN");
+    expect(body.language_code).toBe("ta-IN");
     expect(body.speaker).toBe(sarvamSpeaker("ta"));
   });
 });
