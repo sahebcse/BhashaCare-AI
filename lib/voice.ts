@@ -264,6 +264,29 @@ export async function listMicDevices(): Promise<MediaDeviceInfo[]> {
   }
 }
 
+/**
+ * Open the chosen (or default) microphone, surviving stale saved devices:
+ * an unplugged mic raises OverconstrainedError/NotFoundError, in which case
+ * the saved choice is cleared and the system default is used instead.
+ */
+export async function openMicStream(deviceId?: string | null): Promise<MediaStream> {
+  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    throw new Error("unsupported");
+  }
+  const id = deviceId ?? selectedDeviceId();
+  if (!id) return navigator.mediaDevices.getUserMedia(micConstraints(null));
+  try {
+    return await navigator.mediaDevices.getUserMedia(micConstraints(id));
+  } catch (e) {
+    const name = e instanceof Error ? e.name : "";
+    if (name === "OverconstrainedError" || name === "NotFoundError") {
+      saveDeviceId(null);
+      return navigator.mediaDevices.getUserMedia(micConstraints(null));
+    }
+    throw e;
+  }
+}
+
 /** getUserMedia constraints honouring an explicit or saved device choice. */
 export function micConstraints(deviceId?: string | null): MediaStreamConstraints {
   const id = deviceId ?? selectedDeviceId();
@@ -512,8 +535,7 @@ export function startListeningWispr(h: ListenHandlers): () => void {
     silenceTimer = setTimeout(() => void finish(), silenceMs);
   };
 
-  navigator.mediaDevices
-    .getUserMedia(micConstraints(h.deviceId))
+  openMicStream(h.deviceId ?? undefined)
     .then((s) => {
       if (stopped) {
         s.getTracks().forEach((t) => t.stop());
@@ -755,8 +777,7 @@ export function startListeningLocal(h: ListenHandlers): () => void {
     silenceTimer = setTimeout(() => void finish(), silenceMs);
   };
 
-  navigator.mediaDevices
-    .getUserMedia(micConstraints(h.deviceId))
+  openMicStream(h.deviceId ?? undefined)
     .then((s) => {
       if (stopped) {
         s.getTracks().forEach((t) => t.stop());
@@ -874,8 +895,7 @@ export function startListeningWav(
     }
   };
 
-  navigator.mediaDevices
-    .getUserMedia(micConstraints(h.deviceId ?? undefined))
+  openMicStream(h.deviceId ?? undefined)
     .then(async (s) => {
       if (stopped) {
         s.getTracks().forEach((t) => t.stop());
@@ -956,8 +976,7 @@ export function monitorMicLevel(
   let raf = 0;
   let stream: MediaStream | null = null;
   let ctx: AudioContext | null = null;
-  navigator.mediaDevices
-    .getUserMedia(micConstraints(deviceId))
+  openMicStream(deviceId)
     .then((s) => {
       if (stopped) {
         s.getTracks().forEach((t) => t.stop());

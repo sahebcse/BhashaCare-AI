@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { MicButton } from "@/components/voice/MicButton";
+import { MicPicker } from "@/components/voice/MicPicker";
 import { ListenButton } from "@/components/voice/ListenButton";
 import { TranscriptView } from "@/components/voice/TranscriptView";
 import { ConfirmBar } from "@/components/voice/ConfirmBar";
@@ -68,6 +69,7 @@ export default function Home() {
   const [micList, setMicList] = useState<MediaDeviceInfo[]>([]);
   const [micId, setMicId] = useState<string | null>(null);
   const [followUpSpoken, setFollowUpSpoken] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // Saved mic choice + device list (labels need a granted permission).
   useEffect(() => {
@@ -153,6 +155,19 @@ export default function Home() {
       needLogin("/");
       return;
     }
+    // Meet-style chooser: several inputs + no saved pick → ask which
+    // microphone to use before listening (device choice persists).
+    if (!selectedDeviceId()) {
+      void listMicDevices().then((devs) => {
+        if (devs.length > 1) setPickerOpen(true);
+        else beginListening();
+      });
+      return;
+    }
+    beginListening();
+  };
+
+  const beginListening = () => {
     // Guard: never run two recognizers — the second start() throws and the
     // first dies with 'aborted', which used to surface as a mystery error.
     stopRef.current?.();
@@ -165,7 +180,7 @@ export default function Home() {
     setInterim("");
     setPhase("listening");
     stopRef.current = startListening({
-      lang: user.lang ?? lang,
+      lang: user?.lang ?? lang,
       uiLang: lang,
       onInterim: setInterim,
       onFinal: handleFinal,
@@ -384,6 +399,16 @@ export default function Home() {
                 unsupportedNote={tr("home.typeFallback")}
               />
             </div>
+            <MicPicker
+              open={pickerOpen}
+              onPick={() => {
+                setPickerOpen(false);
+                setMicId(selectedDeviceId());
+                void refreshMics(setMicList);
+                beginListening();
+              }}
+              onClose={() => setPickerOpen(false)}
+            />
 
             <TranscriptView interim={interim} finalText={finalText} />
 
