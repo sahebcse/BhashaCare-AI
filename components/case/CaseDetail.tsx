@@ -39,6 +39,15 @@ interface CaseDetailData {
     advice?: string[];
     doctorName?: string | null;
   } | null;
+  reports: {
+    id: string;
+    name: string;
+    mime: string;
+    size: number;
+    caseId: string | null;
+    data?: string;
+    createdAt: string;
+  }[];
 }
 
 const TONE = { LOW: "good", MEDIUM: "warn", HIGH: "bad" } as const;
@@ -323,6 +332,40 @@ export function CaseDetail({ id }: { id: string }) {
       ) : (
         <Card>
           <p className="text-slate-600">{tr("doctor.noRx")}</p>
+        </Card>
+      )}
+
+      {(data.reports ?? []).length > 0 && (
+        <Card>
+          <h2 className="font-bold text-slate-900">📁 {tr("rec.title")}</h2>
+          <ul className="mt-2 flex flex-col gap-2">
+            {(data.reports ?? []).map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900">
+                    {r.mime === "application/pdf" ? "📄" : "🖼️"} {r.name}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {Math.max(1, Math.round(r.size / 1024))} KB ·{" "}
+                    {new Date(r.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+                {r.data && (
+                  <a
+                    href={`data:${r.mime};base64,${r.data}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[44px] items-center rounded-xl bg-teal-700 px-4 text-sm font-bold text-white hover:bg-teal-800"
+                  >
+                    {tr("rec.view")}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 

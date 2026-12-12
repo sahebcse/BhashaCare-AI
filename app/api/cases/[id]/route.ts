@@ -45,9 +45,18 @@ export async function GET(
   const rx = db
     .prepare("SELECT * FROM prescriptions WHERE caseId = ?")
     .get(id) as Record<string, unknown> | undefined;
+  // Past reports (upload = consent): this case's attachments first, then the
+  // patient's other uploads — the treating doctor sees the full history here.
+  const reports = db
+    .prepare(
+      `SELECT * FROM reports WHERE patientId = ?
+       ORDER BY CASE WHEN caseId = ? THEN 0 ELSE 1 END, createdAt DESC`
+    )
+    .all(row.patientId as string, id);
   return NextResponse.json({
     ...withSymptoms(row),
     prescription: rx ? withRx(rx) : null,
+    reports,
   });
 }
 

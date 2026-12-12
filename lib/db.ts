@@ -99,6 +99,16 @@ CREATE TABLE IF NOT EXISTS medicine_stock (
   updatedAt TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (patientId, medicine)
 );
+CREATE TABLE IF NOT EXISTS reports (
+  id TEXT PRIMARY KEY,
+  patientId TEXT NOT NULL REFERENCES mock_users(id),
+  caseId TEXT REFERENCES cases(id),
+  name TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  data TEXT NOT NULL,
+  createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS consent_grants (
   id TEXT PRIMARY KEY,
   patientId TEXT NOT NULL REFERENCES mock_users(id),

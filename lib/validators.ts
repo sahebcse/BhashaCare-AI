@@ -94,6 +94,19 @@ export const consentSchema = z.object({
   scope: z.string().default("records"),
 });
 
+/** Patient-uploaded past reports (PDF/photos, base64). Upload = consent:
+ *  treating staff and linked caregivers may view; no grant flow needed. */
+export const REPORT_MIMES = ["application/pdf", "image/png", "image/jpeg", "image/webp"] as const;
+
+export const reportUploadSchema = z.object({
+  patientId: z.string().min(1),
+  caseId: z.string().min(1).nullable().default(null),
+  name: z.string().trim().min(1).max(120),
+  mime: z.enum(REPORT_MIMES),
+  size: z.number().int().min(1).max(5 * 1024 * 1024),
+  data: z.string().min(1).max(7_000_000),
+});
+
 export const messageSchema = z.object({
   patientId: z.string().min(1),
   audience: z.enum(["family", "staff"]).default("family"),

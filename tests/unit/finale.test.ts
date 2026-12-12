@@ -109,6 +109,20 @@ describe("lang-detect (BranchVoice pattern)", () => {
     expect(detectLang("I want to open a savings account", "hi")).toBe("en");
     expect(detectLang("h", "ta")).toBe("ta");
   });
+  it("English symptom sentences are not hijacked by fragments (ki/se/to)", () => {
+    // Regression: "walKing"/"nauSea"/"Trouble" matched hi fragments and the
+    // follow-up question + TTS came back in Hindi under an English dropdown.
+    expect(
+      detectLang("Hi, I am facing nausea, vomiting, and trouble in walking.", "en")
+    ).toBe("en");
+    expect(detectLang("My main problem is headache since three days", "en")).toBe("en");
+    expect(detectLang("yes", "en")).toBe("en");
+  });
+  it("ambiguous input keeps the dropdown contract (tie → current)", () => {
+    // "main" (hi) vs "my" (en): 1-1 tie → whoever the dropdown names wins.
+    expect(detectLang("my main problem", "en")).toBe("en");
+    expect(detectLang("my main problem", "hi")).toBe("hi");
+  });
 });
 
 describe("pii redaction", () => {

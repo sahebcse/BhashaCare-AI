@@ -91,6 +91,11 @@ export default function Home() {
   const [askedKeys, setAskedKeys] = useState<FollowUpKey[]>([]);
   // Last question actually asked (saved on the case for the doctor).
   const [lastAskedQ, setLastAskedQ] = useState<string | null>(null);
+  // Past-report attachments for this case (PDF/photos, uploaded on confirm).
+  const [attachments, setAttachments] = useState<
+    { name: string; mime: string; size: number; data: string }[]
+  >([]);
+  const attachRef = useRef<HTMLInputElement>(null);
   // Confirmed symptom keywords (e.g. boosted "cough khansi" from a bare
   // "yes"): persisted across rounds so later re-parses keep them. Spoken
   // words stay verbatim in `turns`; this is interpretation, not dictation.
@@ -294,6 +299,7 @@ export default function Home() {
     setAskedKeys([]);
     setLastAskedQ(null);
     setBoosts([]);
+    setAttachments([]);
     setError(null);
     setTyped("");
   };
@@ -305,6 +311,33 @@ export default function Home() {
     if (!parse) return;
     setFollowUpSpoken(lastAskedQ ?? followUpSpoken);
     setPhase("reviewing");
+  };
+
+  /** Attach past-report files to the new case (upload = consent). */
+  const pickAttachments = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setError(null);
+    const okTypes = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
+    for (const f of Array.from(files)) {
+      if (!okTypes.includes(f.type) || f.size > 5 * 1024 * 1024 || f.size === 0) {
+        setError(`${f.name}: ${tr("rec.tooBig")}`);
+        continue;
+      }
+      try {
+        const text: string = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result ?? ""));
+          fr.onerror = () => reject(new Error("read failed"));
+          fr.readAsDataURL(f);
+        });
+        const b64 = text.split(",", 2)[1] ?? "";
+        if (!b64) continue;
+        setAttachments((prev) => [...prev, { name: f.name.slice(0, 120), mime: f.type, size: f.size, data: b64 }]);
+      } catch {
+        setError(`${f.name}: ${tr("rec.uploadFail")}`);
+      }
+    }
+    if (attachRef.current) attachRef.current.value = "";
   };
 
   const confirmCase = async () => {
@@ -332,6 +365,22 @@ export default function Home() {
       if (!res.ok) throw new Error("save failed");
       const data = await res.json();
       setCaseId(data.id);
+      // Attach past reports to the new case (as many as needed).
+      let attachFailed = false;
+      for (const a of attachments) {
+        try {
+          const up = await fetch("/api/reports", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...authHeaders() },
+            body: JSON.stringify({ patientId: user?.id ?? "u-meena", caseId: data.id, ...a }),
+          });
+          if (!up.ok) attachFailed = true;
+        } catch {
+          attachFailed = true;
+        }
+      }
+      setAttachments([]);
+      if (attachFailed) setError(tr("rec.uploadFail"));
       try {
         window.localStorage.setItem(LAST_CASE_KEY, data.id);
       } catch {
@@ -612,6 +661,46 @@ export default function Home() {
                   durationDays={parse.durationDays}
                   followUpQ={followUpSpoken ?? followUpText(parse.followUpKey, lang, parse.followUpQ)}
                 />
+                <Card>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-bold text-slate-900">📎 {tr("rec.upload")}</h2>
+                      <p className="text-xs text-slate-500">{tr("rec.uploadHint")}</p>
+                    </div>
+                    <Button variant="secondary" onClick={() => attachRef.current?.click()}>
+                      {tr("rec.pick")}
+                    </Button>
+                  </div>
+                  <input
+                    ref={attachRef}
+                    type="file"
+                    multiple
+                    accept=".pdf,image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={(e) => void pickAttachments(e.target.files)}
+                  />
+                  {attachments.length > 0 && (
+                    <ul className="mt-2 flex flex-col gap-1">
+                      {attachments.map((a, i) => (
+                        <li
+                          key={`${a.name}-${i}`}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm"
+                        >
+                          <span className="truncate font-semibold text-slate-800">
+                            📄 {a.name} · {Math.max(1, Math.round(a.size / 1024))} KB
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setAttachments(attachments.filter((_, j) => j !== i))}
+                            className="min-h-[44px] rounded-lg px-3 text-sm font-bold text-red-700 hover:bg-red-50"
+                          >
+                            {tr("rec.remove")}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
                 <ConfirmBar
                   active={phase === "reviewing"}
                   onYes={confirmCase}
