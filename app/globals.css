@@ -55,3 +55,24 @@ body {
     animation: none;
   }
 }
+
+/* Prescription pad printing (Scribe pattern: browser/PDF print is the
+ * baseline). Only #rx-pad prints; app chrome stays on screen. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #rx-pad,
+  #rx-pad * {
+    visibility: visible;
+  }
+  #rx-pad {
+    position: absolute;
+    inset: 0;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

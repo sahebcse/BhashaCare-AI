@@ -17,7 +17,7 @@ Legend: ✅ Live now · 🟡 Partial (works, finishing in sprint) · ❌ Pending
 | 1 | Voice symptom intake (mic → transcript → symptom card) | ✅ | Browser SR → Sarvam (16 kHz mono WAV, Anvaya-identical bytes) → on-device Whisper fallback; **Devanagari-native parser** (Sarvam returns Hindi script); never dead-ends |
 | 2 | Spoken follow-up + voice confirm ("haan / nahi") | ✅ | TTS question **in the patient's spoken language** (auto-detected), voice-gated case creation |
 | 3 | Case tracking (queued → done) | ✅ | Server-enforced: patients see only their own cases |
-| 4 | Audio prescription playback in own language | ✅ | Browser TTS keyless; **Sarvam bulbul natural voice when keyed** (new) |
+| 4 | Audio prescription + shareable pad | ✅ | Browser TTS keyless; **Sarvam bulbul natural voice when keyed**; clinic pad (patient + doctor + symptom bullets + Rx table) with Print-to-PDF + Copy-for-WhatsApp |
 | 5 | Translation console (patient side + replay + flip view) | ✅ | Face-to-face exam mode |
 | 6 | Care calls (ring in, speak check-ins, red-flag safety line) | ✅ | Deterministic script; "call 108" + family alert on red flags |
 | 7 | My Prescriptions shortcut (last case) | ✅ | One tap from home |

@@ -10,6 +10,7 @@ import { KeyBadge } from "@/components/case/KeyBadge";
 import { AssignBar } from "@/components/case/AssignBar";
 import { ListenButton } from "@/components/voice/ListenButton";
 import { ConsultConsole } from "@/components/voice/ConsultConsole";
+import { PrescriptionPad } from "@/components/case/PrescriptionPad";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { useMockUser } from "@/components/layout/MockUserBar";
 import { authHeaders } from "@/lib/mock-auth";
@@ -34,6 +35,7 @@ interface CaseDetailData {
   prescription: {
     items: DoseItem[];
     instructionsHi: string;
+    doctorName?: string | null;
   } | null;
 }
 
@@ -194,6 +196,18 @@ export function CaseDetail({ id }: { id: string }) {
               )}
             </>
           )}
+          <PrescriptionPad
+            caseData={{
+              id: data.id,
+              patientName: data.patientName,
+              transcript: data.transcript,
+              symptoms: data.symptoms,
+              lang: data.lang,
+              doctorName: data.prescription.doctorName ?? data.assigneeName ?? null,
+            }}
+            items={rxItems}
+            instructions={data.prescription.instructionsHi}
+          />
         </div>
       ) : (
         <Card>

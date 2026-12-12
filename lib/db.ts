@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS prescriptions (
   instructionsHi TEXT NOT NULL DEFAULT '',
   instructionsEn TEXT,
   needsKey INTEGER NOT NULL DEFAULT 0,
+  doctorName TEXT,
   createdAt TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS clinical_notes (
@@ -134,6 +135,12 @@ export function getDb(): DatabaseSync {
     if (!cols.some((c) => c.name === "assigneeId")) {
       db.exec("ALTER TABLE cases ADD COLUMN assigneeId TEXT REFERENCES mock_users(id)");
     }
+    const rxCols = db
+      .prepare("PRAGMA table_info(prescriptions)")
+      .all() as { name: string }[];
+    if (!rxCols.some((c) => c.name === "doctorName")) {
+      db.exec("ALTER TABLE prescriptions ADD COLUMN doctorName TEXT");
+    }
   } catch {
     /* PRAGMA unavailable — column comes from SCHEMA on fresh DBs */
   }
@@ -203,10 +210,19 @@ export function ensureSeed(target?: DatabaseSync): { users: number; cases: numbe
   );
   for (const c of SEED_CASES) insertCase.run(c);
   const insertRx = d.prepare(
-    `INSERT OR IGNORE INTO prescriptions (id, caseId, items, instructionsHi, instructionsEn, needsKey)
-     VALUES (@id, @caseId, @items, @instructionsHi, @instructionsEn, @needsKey)`
+    `INSERT OR IGNORE INTO prescriptions (id, caseId, items, instructionsHi, instructionsEn, needsKey, doctorName)
+     VALUES (@id, @caseId, @items, @instructionsHi, @instructionsEn, @needsKey, @doctorName)`
   );
   for (const r of SEED_RX) insertRx.run(r);
+  // Curate demo seed rows (seed-* only, never user data): the seeded pad
+  // shows its doctor, so backfill the assignment + signature on old DBs.
+  try {
+    d.prepare("UPDATE cases SET assigneeId = 'u-sharma' WHERE id = 'seed-case-1' AND assigneeId IS NULL").run();
+    d.prepare("UPDATE prescriptions SET doctorName = 'Dr. Sharma' WHERE caseId = 'seed-case-1' AND doctorName IS NULL").run();
+    d.prepare("UPDATE prescriptions SET doctorName = 'Dr. Verma' WHERE caseId = 'seed-case-2' AND doctorName IS NULL").run();
+  } catch {
+    /* best-effort demo curation */
+  }
   // Finale seeds (all INSERT OR IGNORE — idempotent like the rest).
   const insertReminder = d.prepare(
     `INSERT OR IGNORE INTO reminders (id, patientId, medicine, doseLine, times, lang)
@@ -331,6 +347,7 @@ const SEED_RX = [
     instructionsHi: "सुबह और शाम खाने के बाद एक गोली, 3 दिन तक।",
     instructionsEn: "One tablet morning and evening after food, for 3 days.",
     needsKey: 0,
+    doctorName: "Dr. Sharma",
   },
   {
     id: "seed-rx-2",
@@ -348,6 +365,7 @@ const SEED_RX = [
     instructionsHi: "रात को सोते समय एक गोली, 5 दिन तक।",
     instructionsEn: "One tablet at night, for 5 days.",
     needsKey: 0,
+    doctorName: "Dr. Verma",
   },
 ] as const;
 

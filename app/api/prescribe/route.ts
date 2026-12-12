@@ -45,11 +45,14 @@ export async function POST(req: Request) {
   const { items: validated, blocked } = validateRxDraft(items);
   const instructionsHi = buildInstructionsHi(validated);
   const id = `rx-${randomUUID().slice(0, 8)}`;
+  const doctor = db.prepare("SELECT name FROM mock_users WHERE id = ?").get(caller.id) as
+    | { name: string }
+    | undefined;
   db.prepare(
-    `INSERT INTO prescriptions (id, caseId, items, instructionsHi, needsKey)
-     VALUES (?, ?, ?, ?, 0)
-     ON CONFLICT(caseId) DO UPDATE SET items=excluded.items, instructionsHi=excluded.instructionsHi`
-  ).run(id, caseId, JSON.stringify(validated), instructionsHi);
+    `INSERT INTO prescriptions (id, caseId, items, instructionsHi, needsKey, doctorName)
+     VALUES (?, ?, ?, ?, 0, ?)
+     ON CONFLICT(caseId) DO UPDATE SET items=excluded.items, instructionsHi=excluded.instructionsHi, doctorName=excluded.doctorName`
+  ).run(id, caseId, JSON.stringify(validated), instructionsHi, doctor?.name ?? null);
   const row = db
     .prepare("SELECT * FROM prescriptions WHERE caseId = ?")
     .get(caseId) as Record<string, unknown>;

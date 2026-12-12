@@ -87,6 +87,17 @@ describe("POST /api/prescribe (plan.md §7-Phase 2, ≥10 incl. engine)", () => 
     closeDb();
   });
 
+  it("stamps the dictating doctor's name on the pad", async () => {
+    const res = await POST(req({ caseId, transcript: "Paracetamol 650 subah shaam 3 din" }));
+    const data = await res.json();
+    expect(data.doctorName).toBe("Dr Test");
+    const row = getDb().prepare("SELECT doctorName FROM prescriptions WHERE caseId = ?").get(caseId) as {
+      doctorName: string;
+    };
+    expect(row.doctorName).toBe("Dr Test");
+    closeDb();
+  });
+
   it("re-prescribe overwrites (one Rx per case)", async () => {
     await POST(req({ caseId, transcript: "Dolo 650 subah 2 din" }));
     const res = await POST(req({ caseId, transcript: "Paracetamol 650 raat ko 5 din" }));
