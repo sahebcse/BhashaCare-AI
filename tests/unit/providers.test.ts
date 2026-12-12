@@ -10,6 +10,7 @@ describe("providers (plan.md §6 — keyless default, graceful degradation)", ()
       calls: "simulated",
       messaging: "local",
       wisprConfigured: false,
+      sarvamConfigured: false,
       llmConfigured: false,
       telephonyConfigured: false,
       whatsappConfigured: false,
@@ -47,6 +48,26 @@ describe("providers (plan.md §6 — keyless default, graceful degradation)", ()
   it("LLM key → key-backed, blank otherwise", () => {
     expect(getProviderFlags({ LLM_API_KEY: "x" }).llm).toBe("key-backed");
     expect(getProviderFlags({}).llm).toBe("local");
+  });
+
+  it("Sarvam auto-upgrades; explicit choice wins when keyed, browser fallback when not", () => {
+    expect(getProviderFlags({ SARVAM_API_KEY: "k" }).stt).toBe("sarvam");
+    expect(getProviderFlags({ SARVAM_API_KEY: "k" }).sarvamConfigured).toBe(true);
+    // Sarvam beats Wispr in auto mode (built for Indian languages first).
+    expect(
+      getProviderFlags({ SARVAM_API_KEY: "k", WISPR_API_KEY: "k", WISPR_API_URL: "https://x" }).stt
+    ).toBe("sarvam");
+    // Explicit wispr still wins when both are keyed.
+    expect(
+      getProviderFlags({
+        STT_PROVIDER: "wispr",
+        SARVAM_API_KEY: "k",
+        WISPR_API_KEY: "k",
+        WISPR_API_URL: "https://x",
+      }).stt
+    ).toBe("wispr");
+    // Explicit choice without its key → safe browser fallback.
+    expect(getProviderFlags({ STT_PROVIDER: "sarvam" }).stt).toBe("browser");
   });
 
   it("whitespace-only keys count as unset", () => {

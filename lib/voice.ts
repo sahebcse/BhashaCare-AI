@@ -10,7 +10,10 @@ export function getActiveStt(): Promise<SttMode> {
   if (!flagsInflight) {
     flagsInflight = fetch("/api/flags")
       .then((r) => (r.ok ? r.json() : null))
-      .then((f) => (f?.stt === "wispr" ? "wispr" : "browser") as SttMode)
+      .then((f) => {
+        const m = f?.stt;
+        return (m === "wispr" || m === "sarvam" ? m : "browser") as SttMode;
+      })
       .catch(() => "browser" as SttMode)
       .then((m) => {
         cachedStt = m;
@@ -45,8 +48,9 @@ export function startListeningAuto(h: ListenHandlers): () => void {
   void getActiveStt().then((mode) => {
     if (cancelled) return;
     if (fellBack) return; // fallback already engaged while flags resolved
-    h.onEngine?.(mode === "wispr" ? "wispr" : "browser");
-    stopInner = mode === "wispr" ? startListeningWispr(wrapped) : startListening(wrapped);
+    const server = mode === "wispr" || mode === "sarvam";
+    h.onEngine?.(server ? mode : "browser");
+    stopInner = server ? startListeningWispr(wrapped) : startListening(wrapped);
   });
   return () => {
     cancelled = true;
@@ -211,7 +215,7 @@ export interface ListenHandlers {
   onFinal?: (text: string, confidence: number) => void;
   onError?: (message: string, kind?: ListenErrorKind | "aborted") => void;
   /** Which engine actually handled this session (for the on-device badge). */
-  onEngine?: (engine: "browser" | "wispr" | "on-device") => void;
+  onEngine?: (engine: "browser" | "wispr" | "sarvam" | "on-device") => void;
 }
 
 export function startListening(h: ListenHandlers): () => void {
@@ -322,6 +326,45 @@ export function speak(text: string, lang: string = "hi", rate: number = 0.95): v
 export function stopSpeaking(): void {
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     window.speechSynthesis.cancel();
+  }
+  try {
+    (window as unknown as { __bhashaAudio?: HTMLAudioElement }).__bhashaAudio?.pause();
+  } catch {
+    /* no server audio playing */
+  }
+}
+
+/**
+ * Natural voice playback via Sarvam bulbul (server key required).
+ * Returns true when server audio played; false → caller falls back to
+ * browser speechSynthesis. The Audio element is tracked so stopSpeaking()
+ * silences both engines.
+ */
+export async function speakNatural(text: string, lang: string = "hi"): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang }),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { audioBase64?: string; mime?: string };
+    if (!data?.audioBase64) return false;
+    stopSpeaking();
+    const blob = await (await fetch(`data:${data.mime ?? "audio/wav"};base64,${data.audioBase64}`)).blob();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    (window as unknown as { __bhashaAudio?: HTMLAudioElement }).__bhashaAudio = audio;
+    await new Promise<void>((resolve) => {
+      audio.onended = () => resolve();
+      audio.onerror = () => resolve();
+      audio.play().catch(() => resolve());
+    });
+    URL.revokeObjectURL(url);
+    return true;
+  } catch {
+    return false;
   }
 }
 

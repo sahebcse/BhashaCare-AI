@@ -188,7 +188,7 @@ export function CaseDetail({ id }: { id: string }) {
           <RxCard items={rxItems} />
           {rxText && (
             <>
-              <ListenButton text={rxText} lang={lang} />
+              <ListenButton text={rxText} lang={lang} natural />
               {lang !== data.lang && (
                 <p className="text-center text-sm text-slate-500">{tr("case.hearMine")}</p>
               )}
