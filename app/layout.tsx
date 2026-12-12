@@ -9,6 +9,11 @@ export const metadata: Metadata = {
     "Voice-first rural telemedicine prototype: speak symptoms, confirm by voice, get audio prescriptions. No keys needed.",
 };
 
+// Every page is fully client-rendered (localStorage session, mic, TTS),
+// so static instant-navigation can never apply — opt the whole tree out of
+// the dev-only instant-navigation validation instead of per-page exports.
+export const instant = false;
+
 export default function RootLayout({
   children,
 }: {

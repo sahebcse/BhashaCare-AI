@@ -390,7 +390,24 @@ export default function Home() {
                     ? prePct !== null && prePct < 100
                       ? `${tr("diag.preloading")} ${prePct}%`
                       : `📴 ${tr("home.ondevice")} · ${tr("home.parsing")}`
-                    : tr("home.listening")}
+                    : engine === "sarvam"
+                      ? `🎙️ Sarvam AI · ${tr("home.listening")}`
+                      : engine === "wispr"
+                        ? `🎙️ Wispr Flow · ${tr("home.listening")}`
+                        : engine === "browser"
+                          ? `🎙️ ${tr("home.browserVoice")} · ${tr("home.listening")}`
+                          : tr("home.listening")}
+                </p>
+              )}
+              {phase !== "listening" && engine !== null && (
+                <p className="text-center text-xs text-slate-500" lang={lang}>
+                  {engine === "on-device"
+                    ? `📴 ${tr("home.ondevice")}`
+                    : engine === "sarvam"
+                      ? "🎙️ Sarvam AI"
+                      : engine === "wispr"
+                        ? "🎙️ Wispr Flow"
+                        : `🎙️ ${tr("home.browserVoice")}`}
                 </p>
               )}
 

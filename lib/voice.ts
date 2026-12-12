@@ -30,17 +30,36 @@ export function startListeningAuto(h: ListenHandlers): () => void {
   let cancelled = false;
   let stopInner: (() => void) | null = null;
   let fellBack = false;
+  let cur: "browser" | "server" | "on-device" | null = null;
+  const FALLBACK_KINDS = new Set(["service-down", "unsupported", "transcribe-fail", "net-fail"]);
+  const startEngine = (engine: "browser" | "server" | "on-device", serverName?: SttMode) => {
+    cur = engine;
+    if (engine === "on-device") h.onEngine?.("on-device");
+    else if (engine === "browser") h.onEngine?.("browser");
+    else h.onEngine?.(serverName ?? "wispr");
+    stopInner =
+      engine === "on-device"
+        ? startListeningLocal(wrapped)
+        : engine === "server"
+          ? startListeningWispr(wrapped)
+          : startListening(wrapped);
+  };
   const wrapped: ListenHandlers = {
     ...h,
     onError: (msg, kind) => {
-      // Google unreachable ('network' → service-down) or recognizer
-      // missing → transparently switch to the on-device model instead of
-      // failing. One shot per tap; local errors pass straight through.
-      if (!fellBack && (kind === "service-down" || kind === "unsupported")) {
+      // Fallback ladder, one hop per tap: keyed server → free browser →
+      // on-device Whisper. Device-level errors (mic denied/busy) and empty
+      // captures pass straight through — retrying elsewhere can't fix those.
+      if (!fellBack && kind && FALLBACK_KINDS.has(kind)) {
         fellBack = true;
-        h.onEngine?.("on-device");
-        stopInner = startListeningLocal(wrapped);
-        return;
+        if (cur === "server") {
+          startEngine("browser");
+          return;
+        }
+        if (cur === "browser") {
+          startEngine("on-device");
+          return;
+        }
       }
       h.onError?.(msg, kind);
     },
@@ -49,8 +68,7 @@ export function startListeningAuto(h: ListenHandlers): () => void {
     if (cancelled) return;
     if (fellBack) return; // fallback already engaged while flags resolved
     const server = mode === "wispr" || mode === "sarvam";
-    h.onEngine?.(server ? mode : "browser");
-    stopInner = server ? startListeningWispr(wrapped) : startListening(wrapped);
+    startEngine(server ? "server" : "browser", mode);
   });
   return () => {
     cancelled = true;
