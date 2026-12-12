@@ -7,7 +7,9 @@
  *
  *   LLM_API_KEY     Bearer token (oc_* for inference, sk-* for OpenAI, …)
  *   LLM_BASE_URL    default https://opencode.ai/inference/openai/v1
- *   LLM_MODEL       default deepseek-v4.1-flash-free (free tier)
+ *   LLM_MODEL       default deepseek-v4.1-flash-free (free tier, must match
+ *                     the base URL's provider — e.g. gemini-3.5-flash-lite for
+ *                     Google AI Studio's OpenAI-compatible endpoint)
  */
 
 export class LlmError extends Error {
