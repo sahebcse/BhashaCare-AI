@@ -26,7 +26,10 @@ function modelId(): string {
   } catch {
     /* non-Next runtimes */
   }
-  return "Xenova/whisper-tiny";
+  // Default: base multilingual model — markedly better Hindi than tiny on
+  // short symptom phrases; one-time ~150 MB download, then cached offline.
+  // Override with NEXT_PUBLIC_WHISPER_MODEL (e.g. Xenova/whisper-tiny).
+  return "Xenova/whisper-base";
 }
 
 type Transcriber = (audio: Float32Array, options?: Record<string, unknown>) => Promise<{

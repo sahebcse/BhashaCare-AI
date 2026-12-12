@@ -73,6 +73,7 @@ export default function Home() {
     void refreshMics(setMicList);
   }, []);
   const [engine, setEngine] = useState<string | null>(null);
+  const [parseProvider, setParseProvider] = useState<string | null>(null);
   const [prePct, setPrePct] = useState<number | null>(null);
   const [preDone, setPreDone] = useState(false);
   const stopRef = useRef<(() => void) | null>(null);
@@ -115,7 +116,8 @@ export default function Home() {
         body: JSON.stringify({ transcript, lang: user?.lang ?? lang }),
       });
       if (!res.ok) throw new Error("parse failed");
-      const data: ParseResult = await res.json();
+      const data: ParseResult & { provider?: string } = await res.json();
+      setParseProvider(data.provider ?? "local");
       setParse(data);
       setPhase("reviewing");
       speak(followUpText(data.followUpKey, lang, data.followUpQ), lang);
@@ -387,6 +389,25 @@ export default function Home() {
 
             {parse && (phase === "reviewing" || phase === "saving") && (
               <>
+                <div className="flex flex-wrap gap-2">
+                  {engine && (
+                    <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
+                      🎙️{" "}
+                      {engine === "on-device"
+                        ? tr("home.ondevice")
+                        : engine === "sarvam"
+                          ? "Sarvam AI"
+                          : engine === "wispr"
+                            ? "Wispr Flow"
+                            : tr("home.browserVoice")}
+                    </span>
+                  )}
+                  {parseProvider && (
+                    <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
+                      🧠 {parseProvider === "llm" ? tr("home.aiParse") : tr("home.localParse")}
+                    </span>
+                  )}
+                </div>
                 <SymptomCard
                   symptoms={parse.symptoms}
                   severity={parse.severity}

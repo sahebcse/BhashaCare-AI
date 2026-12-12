@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isVoiceSupported, monitorMicLevel, listenErrorText } from "@/lib/voice";
 import { useI18n } from "@/components/i18n/LanguageContext";
 
 /** Big elderly-friendly mic button (≥96px). Live level meter while
  *  listening — bars move with the user's voice; a flat line means the
- *  mic hears nothing (wrong device), the top cause of repeat failures. */
+ *  mic hears nothing (wrong device), the top cause of repeat failures.
+ *  Meter writes straight to the DOM: zero React re-renders, zero shake. */
 export function MicButton({
   listening,
   onTap,
@@ -26,16 +27,41 @@ export function MicButton({
   const { tr, lang } = useI18n();
   const speakLabel = labelSpeak ?? tr("home.micHint");
   const listeningLabel = labelListening ?? tr("home.listening");
-  const [level, setLevel] = useState(0);
   const [micFail, setMicFail] = useState(false);
+  const [quiet, setQuiet] = useState(false);
+  const barRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const quietSince = useRef(0);
 
   useEffect(() => {
     if (!listening) {
-      setLevel(0);
       setMicFail(false);
+      setQuiet(false);
+      quietSince.current = 0;
+      barRefs.current.forEach((el) => {
+        if (el) el.style.height = "15%";
+      });
       return;
     }
-    const stop = monitorMicLevel(setLevel, () => setMicFail(true));
+    // Direct DOM writes: no React state at 60 fps, no layout thrash.
+    // The "quiet" hint only flips on sustained silence / first sound.
+    const stop = monitorMicLevel(
+      (level) => {
+        barRefs.current.forEach((el, i) => {
+          if (!el) return;
+          const h = Math.round(15 + Math.min(1, level * (1 + i * 0.25)) * 85);
+          el.style.height = `${h}%`;
+        });
+        const now = Date.now();
+        if (level < 0.02) {
+          if (!quietSince.current) quietSince.current = now;
+          else if (now - quietSince.current > 2000) setQuiet(true);
+        } else {
+          quietSince.current = 0;
+          setQuiet(false);
+        }
+      },
+      () => setMicFail(true)
+    );
     return stop;
   }, [listening]);
 
@@ -56,11 +82,11 @@ export function MicButton({
             {bars.map((i) => (
               <span
                 key={i}
-                className="w-1.5 rounded bg-white"
-                style={{
-                  height: `${Math.round(15 + Math.min(1, level * (1 + i * 0.25)) * 85)}%`,
-                  transition: "height 80ms linear",
+                ref={(el) => {
+                  barRefs.current[i] = el;
                 }}
+                className="w-1.5 rounded bg-white"
+                style={{ height: "15%" }}
               />
             ))}
           </span>
@@ -71,7 +97,7 @@ export function MicButton({
       <span className="text-sm font-bold text-slate-700" lang={undefined}>
         {listening ? listeningLabel : speakLabel}
       </span>
-      {listening && !micFail && level < 0.02 && (
+      {listening && !micFail && quiet && (
         <span className="text-xs text-slate-500">{tr("home.micQuiet")}</span>
       )}
       {micFail && (
