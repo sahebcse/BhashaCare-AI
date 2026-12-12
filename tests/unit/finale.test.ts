@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { parseHinglish, extractDurationDays, parsePrescription } from "@/lib/parse-hinglish";
 import { detectLang } from "@/lib/lang-detect";
 import { resample16k, mapWhisperLang, whisperLangName } from "@/lib/whisper-local";
 import { maskSecrets, hasBareCode } from "@/lib/pii";
@@ -55,6 +56,40 @@ describe("voice errors speak the UI language (never hardcoded Hindi)", () => {
         expect(listenErrorText(l, k).length).toBeGreaterThan(10);
       }
     }
+  });
+});
+
+describe("parseHinglish Devanagari (Sarvam native-script output)", () => {
+  it("parses the exact reported sentence: fever + stomach pain", () => {
+    const r = parseHinglish("बहुत तेज़ बुख़ार है और पेट भी दर्द कर रहा है।");
+    const keys = r.symptoms.map((s) => s.key);
+    expect(keys).toContain("fever");
+    expect(keys).toContain("stomach");
+    expect(r.followUpKey).not.toBe("reprompt");
+  });
+
+  it("honours Devanagari negation: no symptom when denied", () => {
+    expect(parseHinglish("बुखार नहीं है, सिर्फ खांसी है").symptoms.map((s) => s.key)).toEqual(["cough"]);
+    expect(parseHinglish("मुझे कोई बुखार नहीं है").symptoms).toEqual([]);
+  });
+
+  it("treats 'saans nahi' as affirmative breathing difficulty (HIGH)", () => {
+    const r = parseHinglish("सांस नहीं आ रही है");
+    expect(r.symptoms.map((s) => s.key)).toContain("breathing");
+    expect(r.severity).toBe("HIGH");
+  });
+
+  it("reads Devanagari durations and Hindi numerals", () => {
+    expect(extractDurationDays("तीन दिन से खांसी है")).toBe(3);
+    expect(extractDurationDays("कल रात से तेज बुखार है")).toBe(1);
+    expect(extractDurationDays("2 दिन से बुखार")).toBe(2);
+  });
+
+  it("parses Devanagari doctor dictation", () => {
+    const items = parsePrescription("Paracetamol 650 सुबह शाम 3 दिन");
+    expect(items[0].dose).toBe("650mg");
+    expect(items[0].days).toBe(3);
+    expect(items[0].freqKey).toBe("morning-evening");
   });
 });
 

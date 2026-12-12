@@ -34,23 +34,23 @@ export interface DoseItem {
 }
 
 const SYMPTOM_PATTERNS: { key: string; labelHi: string; labelEn: string; re: RegExp; negRe?: RegExp }[] = [
-  { key: "fever", labelHi: "बुखार", labelEn: "Fever", re: /bukhar|bukhaar|fever|tap\b/ },
-  { key: "cold", labelHi: "सर्दी", labelEn: "Cold", re: /sardi|zukam|nazla|cold/ },
-  { key: "cough", labelHi: "खांसी", labelEn: "Cough", re: /khansi|khasi|cough/ },
-  { key: "headache", labelHi: "सिर दर्द", labelEn: "Headache", re: /sar(\s+\w+){0,2}\s*dard|sir\s*dard|headache|matha\s*dard/ },
-  { key: "bodyache", labelHi: "बदन दर्द", labelEn: "Body ache", re: /badan\s*dard|ang\s*dard|body\s*ache|jism\s*dard/ },
-  { key: "stomach", labelHi: "पेट दर्द", labelEn: "Stomach pain", re: /pet\s*dard|stomach|pet\s*mein\s*dard/ },
-  { key: "dizziness", labelHi: "चक्कर", labelEn: "Dizziness", re: /chakkar|dizziness/ },
-  { key: "bp", labelHi: "बीपी", labelEn: "Blood pressure", re: /\bbp\b|blood\s*pressure/ },
-  { key: "sugar", labelHi: "शुगर", labelEn: "Sugar/Diabetes", re: /sugar|diabetes|madhumeh/ },
-  { key: "vomit", labelHi: "उल्टी", labelEn: "Vomiting", re: /ulti|vomit|ultiyan/ },
-  { key: "loose-motion", labelHi: "दस्त", labelEn: "Loose motion", re: /dast|loose\s*motion|diarrh/ },
-  { key: "throat", labelHi: "गले में दर्द", labelEn: "Sore throat", re: /gal[ae]\s*(mein\s*)?dard|throat/ },
-  { key: "breathing", labelHi: "सांस की दिक्कत", labelEn: "Breathing difficulty", re: /saans(\s+\w+){0,3}\s*nahi|saans|breath|sans\s*nahi/ },
-  { key: "chest-pain", labelHi: "सीने में दर्द", labelEn: "Chest pain", re: /seen[ae]\s*(mein\s*)?dard|chest\s*pain|chhati\s*dard/ },
-  { key: "unconscious", labelHi: "बेहोशी", labelEn: "Unconsciousness", re: /behosh|unconscious/ },
-  { key: "bleeding", labelHi: "खून बहना", labelEn: "Bleeding", re: /khoon|bleeding|rakt/ },
-  { key: "accident", labelHi: "दुर्घटना", labelEn: "Accident", re: /accident|hadsa|durghatna/ },
+  { key: "fever", labelHi: "बुखार", labelEn: "Fever", re: /bukhar|bukhaar|fever|tap\b|बुखार|बुख़ार|ताप/ },
+  { key: "cold", labelHi: "सर्दी", labelEn: "Cold", re: /sardi|zukam|nazla|cold|सर्दी|जुकाम|नज़ला|नजला/ },
+  { key: "cough", labelHi: "खांसी", labelEn: "Cough", re: /khansi|khasi|cough|खांसी|खाँसी/ },
+  { key: "headache", labelHi: "सिर दर्द", labelEn: "Headache", re: /sar(\s+\w+){0,2}\s*dard|sir\s*dard|headache|matha\s*dard|(सिर|सर)(\s+[\u0900-\u097F]+){0,2}\s*दर्द|माथा\s*दर्द/ },
+  { key: "bodyache", labelHi: "बदन दर्द", labelEn: "Body ache", re: /badan\s*dard|ang\s*dard|body\s*ache|jism\s*dard|बदन\s*दर्द|अंग\s*दर्द|जिस्म\s*दर्द/ },
+  { key: "stomach", labelHi: "पेट दर्द", labelEn: "Stomach pain", re: /pet\s*dard|stomach|pet\s*mein\s*dard|पेट(\s+[\u0900-\u097F]+){0,2}\s*(में\s*)?दर्द/ },
+  { key: "dizziness", labelHi: "चक्कर", labelEn: "Dizziness", re: /chakkar|dizziness|चक्कर/ },
+  { key: "bp", labelHi: "बीपी", labelEn: "Blood pressure", re: /\bbp\b|blood\s*pressure|बीपी|रक्तचाप/ },
+  { key: "sugar", labelHi: "शुगर", labelEn: "Sugar/Diabetes", re: /sugar|diabetes|madhumeh|शुगर|मधुमेह|डायबिटीज़|डायबिटीज/ },
+  { key: "vomit", labelHi: "उल्टी", labelEn: "Vomiting", re: /ulti|vomit|ultiyan|उल्टी|उल्टियां/ },
+  { key: "loose-motion", labelHi: "दस्त", labelEn: "Loose motion", re: /dast|loose\s*motion|diarrh|दस्त/ },
+  { key: "throat", labelHi: "गले में दर्द", labelEn: "Sore throat", re: /gal[ae]\s*(mein\s*)?dard|throat|गले(\s+[\u0900-\u097F]+){0,2}\s*(में\s*)?दर्द/ },
+  { key: "breathing", labelHi: "सांस की दिक्कत", labelEn: "Breathing difficulty", re: /saans(\s+\w+){0,3}\s*nahi|saans|breath|sans\s*nahi|सांस([\s\u0900-\u097F]{0,12}?(नहीं|नही))?|साँस/ },
+  { key: "chest-pain", labelHi: "सीने में दर्द", labelEn: "Chest pain", re: /seen[ae]\s*(mein\s*)?dard|chest\s*pain|chhati\s*dard|सीने(\s+[\u0900-\u097F]+){0,2}\s*(में\s*)?दर्द|छाती\s*दर्द/ },
+  { key: "unconscious", labelHi: "बेहोशी", labelEn: "Unconsciousness", re: /behosh|unconscious|बेहोश|बेहोशी/ },
+  { key: "bleeding", labelHi: "खून बहना", labelEn: "Bleeding", re: /khoon|bleeding|rakt|खून|रक्त/ },
+  { key: "accident", labelHi: "दुर्घटना", labelEn: "Accident", re: /accident|hadsa|durghatna|दुर्घटना|हादसा/ },
 ];
 
 const RED_FLAGS = new Set(["breathing", "chest-pain", "unconscious", "bleeding", "accident"]);
@@ -58,25 +58,34 @@ const RED_FLAGS = new Set(["breathing", "chest-pain", "unconscious", "bleeding",
 const HINDI_NUMBERS: Record<string, number> = {
   ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, paanchh: 5,
   cheh: 6, chhah: 6, saat: 7, sath: 7, aath: 8, nau: 9, das: 10,
+  एक: 1, दो: 2, तीन: 3, तिन: 3, चार: 4, पाँच: 5, पांच: 5,
+  छह: 6, छै: 6, सात: 7, आठ: 8, नौ: 9, दस: 10,
+};
+
+const DEV_DIGITS: Record<string, string> = {
+  "०": "0", "१": "1", "२": "2", "३": "3", "४": "4",
+  "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
 };
 
 function normalize(t: string): string {
-  return t.toLowerCase().replace(/[।.,!?;:()"]/g, " ").replace(/\s+/g, " ").trim();
+  let s = t.toLowerCase();
+  for (const [dev, arab] of Object.entries(DEV_DIGITS)) s = s.split(dev).join(arab);
+  return s.replace(/[।.,!?;:()"]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function extractDurationDays(text: string): number | null {
   const t = normalize(text);
-  if (/kal\s*raat\s*se|kal\s*se/.test(t)) return 1;
-  if (/\bkal\b/.test(t)) return 1;
+  if (/kal\s*raat\s*se|kal\s*se|कल\s*रात\s*से|कल\s*से/.test(t)) return 1;
+  if (/\bkal\b|कल/.test(t)) return 1;
   if (/\byesterday\b/.test(t)) return 1;
-  if (/hafte\s*bhar|ek\s*hafta|pichhle\s*hafte/.test(t)) return 7;
-  if (/aaj\s*(subah\s*)?se/.test(t)) return 0;
-  const digit = t.match(/(\d+)\s*din/);
+  if (/hafte\s*bhar|ek\s*hafta|pichhle\s*hafte|हफ़्ते\s*भर|हफ्ते\s*भर|एक\s*हफ़्ता|एक\s*हफ्ता|पिछले\s*हफ़्ते|पिछले\s*हफ्ते/.test(t)) return 7;
+  if (/aaj\s*(subah\s*)?se|आज\s*(सुबह\s*)?से/.test(t)) return 0;
+  const digit = t.match(/(\d+)\s*(din|दिन)/);
   if (digit) return parseInt(digit[1], 10);
   const dayEn = t.match(/(\d+)\s*days?/);
   if (dayEn) return parseInt(dayEn[1], 10);
   for (const [word, n] of Object.entries(HINDI_NUMBERS)) {
-    if (new RegExp(`\\b${word}\\s*din`).test(t)) return n;
+    if (new RegExp(`(?:^|\\s)${word}\\s*(?:din|दिन)`).test(t)) return n;
   }
   return null;
 }
@@ -96,6 +105,9 @@ export function symptomLabels(key: string): { labelHi: string; labelEn: string }
   return p ? { labelHi: p.labelHi, labelEn: p.labelEn } : null;
 }
 
+const NEG = /(?:\bnahi\b|\bnahin\b|नहीं|नही)/;
+const NEG_BEFORE = /(?:\bkoi\b|कोई)/;
+
 export function parseHinglish(transcript: string): ParseResult {
   const t = normalize(transcript);
   const symptoms: Symptom[] = [];
@@ -104,20 +116,20 @@ export function parseHinglish(transcript: string): ParseResult {
     const m = new RegExp(p.re.source, "i").exec(t);
     if (!m || m.index === undefined) continue;
     // QA-02: negation guard — "bukhar nahi hai" / "koi khansi nahi" / "no fever"
-    // must not register as a present symptom. But a "nahi" INSIDE the match
+    // must not register as a present symptom. But a negation INSIDE the match
     // itself (e.g. "saans nahi aa rahi" = cannot breathe) is affirmative.
-    if (/\bnahi\b|\bnahin\b/.test(m[0])) {
+    if (NEG.test(m[0])) {
       symptoms.push({ key: p.key, labelHi: p.labelHi, labelEn: p.labelEn });
       continue;
     }
     const before = t.slice(Math.max(0, m.index - 14), m.index);
     // Only the SAME clause counts — stop at aur/comma so a later clause's
     // "nahi" (e.g. "...dard aur saans nahi") can't negate this symptom.
-    const afterRaw = t.slice(m.index + m[0].length, m.index + m[0].length + 16);
-    const after = afterRaw.split(/\baur\b|,/)[0];
+    const afterRaw = t.slice(m.index + m[0].length, m.index + m[0].length + 30);
+    const after = afterRaw.split(/\baur\b|और|,/)[0];
     const negated =
-      /\bnahi\b|\bnahin\b/.test(after) ||
-      (/\bkoi\b/.test(before) && /\bnahi\b|\bnahin\b/.test(after)) ||
+      NEG.test(after) ||
+      ((NEG_BEFORE.test(before) || NEG_BEFORE.test(after)) && NEG.test(after)) ||
       /\bno\s*$/.test(before);
     if (!negated) symptoms.push({ key: p.key, labelHi: p.labelHi, labelEn: p.labelEn });
   }
@@ -150,12 +162,12 @@ const KNOWN_MEDS = [
 ];
 
 const FREQ_PATTERNS: { re: RegExp; key: FreqKey; hi: string; en: string }[] = [
-  { re: /subah[\s-]*shaam|morning[\s-]*evening/, key: "morning-evening", hi: "सुबह-शाम खाने के बाद", en: "Morning and evening after food" },
-  { re: /din\s*mein\s*teen\s*baar|three\s*times|teen\s*baar/, key: "thrice", hi: "दिन में तीन बार खाने के बाद", en: "Three times a day after food" },
-  { re: /raat\s*ko|night|soote\s*samay/, key: "night", hi: "रात को सोते समय", en: "At night before sleep" },
-  { re: /subah|morning/, key: "morning", hi: "सुबह खाने के बाद", en: "In the morning after food" },
-  { re: /shaam|evening/, key: "evening", hi: "शाम को खाने के बाद", en: "In the evening after food" },
-  { re: /khane\s*ke\s*baad|after\s*food|after\s*meal/, key: "after-food", hi: "खाने के बाद", en: "After food" },
+  { re: /subah[\s-]*shaam|morning[\s-]*evening|सुबह[\s-]*शाम/, key: "morning-evening", hi: "सुबह-शाम खाने के बाद", en: "Morning and evening after food" },
+  { re: /din\s*mein\s*teen\s*baar|three\s*times|teen\s*baar|दिन\s*में\s*तीन\s*बार/, key: "thrice", hi: "दिन में तीन बार खाने के बाद", en: "Three times a day after food" },
+  { re: /raat\s*ko|night|soote\s*samay|रात\s*को|सोते\s*समय/, key: "night", hi: "रात को सोते समय", en: "At night before sleep" },
+  { re: /subah|morning|सुबह/, key: "morning", hi: "सुबह खाने के बाद", en: "In the morning after food" },
+  { re: /shaam|evening|शाम/, key: "evening", hi: "शाम को खाने के बाद", en: "In the evening after food" },
+  { re: /khane\s*ke\s*baad|after\s*food|after\s*meal|खाने\s*के\s*बाद/, key: "after-food", hi: "खाने के बाद", en: "After food" },
 ];
 
 /** Hindi playback sentence from structured items (Phase 3 Listen reuses this). */
@@ -172,18 +184,18 @@ export function buildInstructionsHi(items: DoseItem[]): string {
 /** Doctor-side: dictated prescription → structured items. Never invents dose/days. */
 export function parsePrescription(transcript: string): DoseItem[] {
   const chunks = transcript
-    .split(/aur|,/i)
+    .split(/aur|और|,/i)
     .map((c) => c.trim())
     .filter(Boolean);
   return chunks.map((chunk) => {
     const t = normalize(chunk);
-    // Days first ("3 din"), then dose from the remainder — spoken dose often
-    // has no unit ("Paracetamol 650"), so a bare number counts as mg.
-    const daysMatch = t.match(/(\d+)\s*din/);
+    // Days first ("3 din" / "3 दिन"), then dose from the remainder — spoken
+    // dose often has no unit ("Paracetamol 650"), so a bare number counts as mg.
+    const daysMatch = t.match(/(\d+)\s*(din|दिन)/);
     const days = daysMatch ? parseInt(daysMatch[1], 10) : null;
     const rest = daysMatch ? t.replace(daysMatch[0], " ") : t;
     // QA-01: tablet-count vs dose — "1 goli" / "2 tablet" is a COUNT, never milligrams.
-    const isCount = /(\d+)\s*(goli|goliyan|tablet|tablets|cap|sule)\b/.test(t);
+    const isCount = /(\d+)\s*(goli|goliyan|tablet|tablets|cap|sule|गोली|गोलियां|गोलियाँ|टैबलेट|कैप्सूल)\b/.test(t);
     const doseMatch = rest.match(/(\d+)\s*(mg)?/);
     let dose = doseMatch ? `${doseMatch[1]}mg` : null;
     if (isCount && !/\bmg\b/.test(t)) dose = null;

@@ -14,8 +14,8 @@ Legend: ✅ Live now · 🟡 Partial (works, finishing in sprint) · ❌ Pending
 ### Patient (Meena Devi · `patient@demo.in`)
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 1 | Voice symptom intake (mic → transcript → symptom card) | ✅ | Browser SR → Sarvam (16 kHz mono WAV, Anvaya-identical bytes) → on-device Whisper fallback; never dead-ends |
-| 2 | Spoken follow-up + voice confirm ("haan / nahi") | ✅ | TTS question, voice-gated case creation |
+| 1 | Voice symptom intake (mic → transcript → symptom card) | ✅ | Browser SR → Sarvam (16 kHz mono WAV, Anvaya-identical bytes) → on-device Whisper fallback; **Devanagari-native parser** (Sarvam returns Hindi script); never dead-ends |
+| 2 | Spoken follow-up + voice confirm ("haan / nahi") | ✅ | TTS question **in the patient's spoken language** (auto-detected), voice-gated case creation |
 | 3 | Case tracking (queued → done) | ✅ | Server-enforced: patients see only their own cases |
 | 4 | Audio prescription playback in own language | ✅ | Browser TTS keyless; **Sarvam bulbul natural voice when keyed** (new) |
 | 5 | Translation console (patient side + replay + flip view) | ✅ | Face-to-face exam mode |

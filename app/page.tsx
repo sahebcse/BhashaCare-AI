@@ -27,6 +27,7 @@ import {
 } from "@/lib/voice";
 import { preloadWhisperModel, onWhisperProgress } from "@/lib/whisper-local";
 import { followUpText } from "@/lib/i18n";
+import { detectLang, type DetectedLang } from "@/lib/lang-detect";
 import type { ParseResult } from "@/lib/parse-hinglish";
 import { toast } from "@/lib/toast";
 
@@ -66,6 +67,7 @@ export default function Home() {
   const [diagBusy, setDiagBusy] = useState(false);
   const [micList, setMicList] = useState<MediaDeviceInfo[]>([]);
   const [micId, setMicId] = useState<string | null>(null);
+  const [followUpSpoken, setFollowUpSpoken] = useState<string | null>(null);
 
   // Saved mic choice + device list (labels need a granted permission).
   useEffect(() => {
@@ -120,7 +122,12 @@ export default function Home() {
       setParseProvider(data.provider ?? "local");
       setParse(data);
       setPhase("reviewing");
-      speak(followUpText(data.followUpKey, lang, data.followUpQ), lang);
+      // The clinical question speaks the PATIENT's language (detected from
+      // what they actually said), not the UI language.
+      const spoken = detectLang(transcript, lang as DetectedLang);
+      const question = followUpText(data.followUpKey, spoken, data.followUpQ);
+      setFollowUpSpoken(question);
+      speak(question, spoken);
     } catch {
       setError(tr("home.parseFail"));
       setPhase("idle");
@@ -153,6 +160,7 @@ export default function Home() {
     setError(null);
     setParse(null);
     setPrePct(null);
+    setFollowUpSpoken(null);
     setFinalText("");
     setInterim("");
     setPhase("listening");
@@ -183,6 +191,7 @@ export default function Home() {
     setInterim("");
     setFinalText("");
     setParse(null);
+    setFollowUpSpoken(null);
     setError(null);
     setTyped("");
   };
@@ -193,12 +202,15 @@ export default function Home() {
     if (!parse) return;
     setPhase("saving");
     try {
+      // Store the language actually spoken, not just the UI language —
+      // downstream audio (dosage, follow-ups) must match the patient's tongue.
+      const spokenLang = detectLang(finalText, lang as DetectedLang);
       const res = await fetch("/api/cases", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           patientId: user?.id ?? "u-meena",
-          lang: user?.lang ?? lang,
+          lang: spokenLang,
           transcript: finalText,
           symptoms: parse.symptoms,
           severity: parse.severity,
@@ -412,7 +424,7 @@ export default function Home() {
                   symptoms={parse.symptoms}
                   severity={parse.severity}
                   durationDays={parse.durationDays}
-                  followUpQ={followUpText(parse.followUpKey, lang, parse.followUpQ)}
+                  followUpQ={followUpSpoken ?? followUpText(parse.followUpKey, lang, parse.followUpQ)}
                 />
                 <ConfirmBar
                   active={phase === "reviewing"}
