@@ -70,7 +70,11 @@ const DEV_DIGITS: Record<string, string> = {
 function normalize(t: string): string {
   let s = t.toLowerCase();
   for (const [dev, arab] of Object.entries(DEV_DIGITS)) s = s.split(dev).join(arab);
-  return s.replace(/[।.,!?;:()"]/g, " ").replace(/\s+/g, " ").trim();
+  // Sentence ends (। . ! ? ;) survive as " . " clause boundaries so a later
+  // sentence's "nahi" can never negate an earlier sentence's symptom
+  // ("bukhar hai. nahi" must keep fever). Everything else → space.
+  s = s.replace(/[।.!?;]+/g, " . ").replace(/[,;:()"]/g, " ");
+  return s.replace(/\s+/g, " ").trim();
 }
 
 export function extractDurationDays(text: string): number | null {
@@ -99,6 +103,47 @@ export function followUpKeyFor(symptomKeys: string[], severity: Severity): Follo
   return "ask-more";
 }
 
+/**
+ * Multi-turn chat ladder (patient intake conversation): picks the next
+ * follow-up question that hasn't been asked yet. Returns null when the
+ * conversation should move to review+confirm (all useful questions asked,
+ * or the computed question repeats). "urgent"/"reprompt" are asked at most
+ * once — repeating them never adds information.
+ */
+export function nextFollowUp(
+  symptomKeys: string[],
+  severity: Severity,
+  asked: FollowUpKey[]
+): FollowUpKey | null {
+  const key = followUpKeyFor(symptomKeys, severity);
+  if (!asked.includes(key)) return key;
+  // Computed question already asked: one generic sweep, then stop.
+  if (!asked.includes("ask-more")) return "ask-more";
+  return null;
+}
+
+/**
+ * Bare "yes" answers carry no symptom keywords ("haan", "yes"), so a plain
+ * re-parse would learn nothing. When the last question named a symptom
+ * (ask-cough / ask-fever), a bare yes means THAT symptom — boost the
+ * combined transcript with its bilingual keywords so the parser (local or
+ * LLM) picks it up deterministically. Bare "no" adds nothing → null.
+ * Returns the boost words, or null when no boost applies.
+ */
+const YES_BOOST: Partial<Record<FollowUpKey, string>> = {
+  "ask-cough": "cough khansi",
+  "ask-fever": "fever bukhar",
+};
+
+export function yesBoost(
+  lastKey: FollowUpKey | null,
+  answerHasSymptoms: boolean,
+  confirm: "yes" | "no" | null
+): string | null {
+  if (answerHasSymptoms || confirm !== "yes" || !lastKey) return null;
+  return YES_BOOST[lastKey] ?? null;
+}
+
 /** Labels for a symptom key (LLM path reuses the same clinical vocabulary). */
 export function symptomLabels(key: string): { labelHi: string; labelEn: string } | null {
   const p = SYMPTOM_PATTERNS.find((x) => x.key === key);
@@ -123,10 +168,11 @@ export function parseHinglish(transcript: string): ParseResult {
       continue;
     }
     const before = t.slice(Math.max(0, m.index - 14), m.index);
-    // Only the SAME clause counts — stop at aur/comma so a later clause's
-    // "nahi" (e.g. "...dard aur saans nahi") can't negate this symptom.
+    // Only the SAME clause counts — stop at aur/comma/sentence-end so a
+    // later clause's "nahi" (e.g. "...dard. nahi", "...dard aur nahi")
+    // can't negate this symptom.
     const afterRaw = t.slice(m.index + m[0].length, m.index + m[0].length + 30);
-    const after = afterRaw.split(/\baur\b|और|,/)[0];
+    const after = afterRaw.split(/\baur\b|और|,|\./)[0];
     const negated =
       NEG.test(after) ||
       ((NEG_BEFORE.test(before) || NEG_BEFORE.test(after)) && NEG.test(after)) ||

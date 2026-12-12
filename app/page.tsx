@@ -24,16 +24,30 @@ import {
   listMicDevices,
   saveDeviceId,
   selectedDeviceId,
+  detectConfirm,
   type ListenHandlers,
   type VoiceDiag,
 } from "@/lib/voice";
 import { preloadWhisperModel, onWhisperProgress } from "@/lib/whisper-local";
-import { followUpText } from "@/lib/i18n";
+import { followUpText, symptomLabel, type FollowUpKey } from "@/lib/i18n";
 import { detectLang, type DetectedLang } from "@/lib/lang-detect";
-import type { ParseResult } from "@/lib/parse-hinglish";
+import {
+  parseHinglish,
+  nextFollowUp,
+  yesBoost,
+  type ParseResult,
+} from "@/lib/parse-hinglish";
 import { toast } from "@/lib/toast";
 
-type Phase = "idle" | "listening" | "parsing" | "reviewing" | "saving" | "queued";
+type Phase = "idle" | "listening" | "parsing" | "answering" | "reviewing" | "saving" | "queued";
+
+interface ChatTurn {
+  role: "patient" | "assistant";
+  text: string;
+}
+
+/** Multi-turn intake: first utterance + up to 2 follow-up answers. */
+const MAX_PATIENT_TURNS = 3;
 
 const LAST_CASE_KEY = "bhasha-last-case";
 
@@ -70,6 +84,16 @@ export default function Home() {
   const [micList, setMicList] = useState<MediaDeviceInfo[]>([]);
   const [micId, setMicId] = useState<string | null>(null);
   const [followUpSpoken, setFollowUpSpoken] = useState<string | null>(null);
+  // Chat intake: every patient utterance + every assistant question, in order.
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
+  // Follow-up keys already asked (never repeat a question).
+  const [askedKeys, setAskedKeys] = useState<FollowUpKey[]>([]);
+  // Last question actually asked (saved on the case for the doctor).
+  const [lastAskedQ, setLastAskedQ] = useState<string | null>(null);
+  // Confirmed symptom keywords (e.g. boosted "cough khansi" from a bare
+  // "yes"): persisted across rounds so later re-parses keep them. Spoken
+  // words stay verbatim in `turns`; this is interpretation, not dictation.
+  const [boosts, setBoosts] = useState<string[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   // Saved mic choice + device list (labels need a granted permission).
@@ -98,8 +122,10 @@ export default function Home() {
     setPhase("parsing");
     setError(null);
     try {
+      const fresh = turns.length === 0;
       // Voice shortcut first: "meri dawai sunao" skips triage, plays last Rx.
-      if (LISTEN_RX_RE.test(transcript)) {
+      // Only on a fresh turn — never hijack a follow-up answer.
+      if (fresh && LISTEN_RX_RE.test(transcript)) {
         let last: string | null = null;
         try {
           last = window.localStorage.getItem(LAST_CASE_KEY);
@@ -115,25 +141,69 @@ export default function Home() {
         speak(tr("home.noRx"), lang);
         return;
       }
+      // Chat merge: every patient utterance joins one combined transcript so
+      // symptoms / duration accumulate across follow-up answers (2-3 rounds).
+      const patientTexts = [
+        ...turns.filter((t) => t.role === "patient").map((t) => t.text),
+        transcript,
+      ];
+      let combined = [...patientTexts, ...boosts].join(". ");
+      if (!fresh) {
+        // Bare "haan/yes" names no symptom — but aimed at ask-cough /
+        // ask-fever it MEANS that symptom. Boost it in so the parser
+        // (local or LLM) learns it deterministically; bare "no" adds
+        // nothing. The boost is PERSISTED (boosts state) so it survives
+        // every later re-parse of the conversation.
+        const answerOnly = parseHinglish(transcript);
+        const lastKey = askedKeys.length > 0 ? askedKeys[askedKeys.length - 1] : null;
+        const boost = yesBoost(lastKey, answerOnly.symptoms.length > 0, detectConfirm(transcript));
+        if (boost) {
+          combined += ` ${boost}`;
+          setBoosts([...boosts, boost]);
+        }
+      }
       const res = await fetch("/api/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transcript, lang }),
+        body: JSON.stringify({ transcript: combined, lang }),
       });
       if (!res.ok) throw new Error("parse failed");
       const data: ParseResult & { provider?: string } = await res.json();
       setParseProvider(data.provider ?? "local");
       setParse(data);
-      setPhase("reviewing");
       // The clinical question speaks the PATIENT's language (detected from
       // what they actually said), not the UI language.
-      const spoken = detectLang(transcript, lang as DetectedLang);
-      const question = followUpText(data.followUpKey, spoken, data.followUpQ);
-      setFollowUpSpoken(question);
-      void speakSmart(question, spoken);
+      const spoken = detectLang(combined, lang as DetectedLang);
+      const patientTurns = patientTexts.length;
+      // Urgent cases: ask at most one follow-up, then straight to review.
+      const nextKey =
+        data.severity === "HIGH" && !fresh
+          ? null
+          : nextFollowUp(
+              data.symptoms.map((s) => s.key),
+              data.severity,
+              askedKeys
+            );
+      if (nextKey && patientTurns < MAX_PATIENT_TURNS) {
+        // Conversation continues: show + speak the next question, keep the
+        // mic/typed box live for the answer (chat-style, up to 2 rounds).
+        const question = followUpText(nextKey, spoken, data.followUpQ);
+        setTurns([...turns, { role: "patient", text: transcript }, { role: "assistant", text: question }]);
+        setAskedKeys([...askedKeys, nextKey]);
+        setLastAskedQ(question);
+        setFollowUpSpoken(question);
+        setPhase("answering");
+        void speakSmart(question, spoken);
+      } else {
+        // Rounds exhausted (or nothing left to ask): review + confirm.
+        const closing = lastAskedQ ?? followUpText(data.followUpKey, spoken, data.followUpQ);
+        setTurns([...turns, { role: "patient", text: transcript }]);
+        setFollowUpSpoken(closing);
+        setPhase("reviewing");
+      }
     } catch {
       setError(tr("home.parseFail"));
-      setPhase("idle");
+      setPhase(turns.length === 0 ? "idle" : "answering");
     }
   };
 
@@ -180,10 +250,15 @@ export default function Home() {
     stopRef.current?.();
     stopSpeaking();
     setError(null);
-    setParse(null);
+    // Follow-up answers keep the chat + merged parse; only a fresh intake
+    // (no turns yet) clears them.
+    const fresh = turns.length === 0;
+    if (fresh) {
+      setParse(null);
+      setFollowUpSpoken(null);
+      setFinalText("");
+    }
     setPrePct(null);
-    setFollowUpSpoken(null);
-    setFinalText("");
     setInterim("");
     setPhase("listening");
     stopRef.current = startListening({
@@ -214,8 +289,21 @@ export default function Home() {
     setFinalText("");
     setParse(null);
     setFollowUpSpoken(null);
+    setTurns([]);
+    setAskedKeys([]);
+    setLastAskedQ(null);
+    setBoosts([]);
     setError(null);
     setTyped("");
+  };
+
+  /** Jump from follow-up answers straight to review+confirm. */
+  const finishAnswering = () => {
+    stopRef.current?.();
+    stopSpeaking();
+    if (!parse) return;
+    setFollowUpSpoken(lastAskedQ ?? followUpSpoken);
+    setPhase("reviewing");
   };
 
   const confirmCase = async () => {
@@ -225,17 +313,19 @@ export default function Home() {
     setPhase("saving");
     try {
       // Stored language = the dropdown contract the transcript was made in.
+      // Transcript = ALL patient turns merged (symptoms accumulate in chat).
+      const patientTexts = turns.filter((t) => t.role === "patient").map((t) => t.text);
       const res = await fetch("/api/cases", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           patientId: user?.id ?? "u-meena",
           lang,
-          transcript: finalText,
+          transcript: (patientTexts.length > 0 ? patientTexts : [finalText]).join(". "),
           symptoms: parse.symptoms,
           severity: parse.severity,
           durationDays: parse.durationDays ?? undefined,
-          followUpQ: parse.followUpQ,
+          followUpQ: lastAskedQ ?? parse.followUpQ,
         }),
       });
       if (!res.ok) throw new Error("save failed");
@@ -416,6 +506,53 @@ export default function Home() {
             />
 
             <TranscriptView interim={interim} finalText={finalText} />
+
+            {/* Chat intake: every utterance + every follow-up, in order */}
+            {turns.length > 0 && (
+              <div className="flex flex-col gap-2" aria-live="polite" lang={lang}>
+                {turns.map((t, i) =>
+                  t.role === "patient" ? (
+                    <div
+                      key={i}
+                      className="max-w-[90%] self-end rounded-2xl rounded-br-md bg-teal-700 px-4 py-2 text-white"
+                    >
+                      {t.text}
+                    </div>
+                  ) : (
+                    <div
+                      key={i}
+                      className="max-w-[90%] self-start rounded-2xl rounded-bl-md border border-teal-100 bg-white px-4 py-2 text-slate-800 shadow-sm"
+                    >
+                      <span aria-hidden>🩺 </span>
+                      {t.text}
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+
+            {phase === "answering" && (
+              <div className="flex flex-col gap-2 rounded-2xl bg-teal-50 p-3" lang={lang}>
+                {parse && parse.symptoms.length > 0 && (
+                  <div className="flex flex-wrap justify-center gap-2" aria-live="polite">
+                    {parse.symptoms.map((s) => (
+                      <span
+                        key={s.key}
+                        className="rounded-full bg-white px-3 py-1 text-xs font-bold text-teal-900 shadow-sm"
+                      >
+                        ✓ {symptomLabel(s.key, lang, s.labelHi)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="text-center text-sm font-semibold text-teal-900">
+                  🎤 {tr("chat.answerHint")}
+                </p>
+                <Button variant="secondary" onClick={finishAnswering}>
+                  {tr("chat.doneAnswering")}
+                </Button>
+              </div>
+            )}
 
             {phase === "parsing" && (
               <p className="animate-pulse text-center text-teal-800" lang={lang}>

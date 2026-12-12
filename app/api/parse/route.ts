@@ -30,21 +30,32 @@ export async function POST(req: Request) {
   if (getProviderFlags().llmConfigured) {
     try {
       const u = await understandSymptoms(transcript);
-      const keys = u.symptoms.map((s) => s.key);
+      // Union, not override: the local engine is the validated clinical
+      // vocabulary, so anything IT hears (e.g. a boosted "cough khansi"
+      // from a bare-"yes" follow-up answer) is kept even when the small
+      // keyed model drops it. Precision is guarded — both sides map to the
+      // same closed vocabulary and the local negation guard ("no X")
+      // already filtered denials.
+      const local = parseHinglish(transcript);
+      const keys = [
+        ...new Set([...u.symptoms.map((s) => s.key), ...local.symptoms.map((s) => s.key)]),
+      ];
       const symptoms = keys.flatMap((key) => {
         const labels = symptomLabels(key);
         return labels ? [{ key, ...labels }] : [];
       });
       if (symptoms.length > 0) {
-        const followUpKey = followUpKeyFor(keys, u.severity);
+        const rank = { LOW: 0, MEDIUM: 1, HIGH: 2 } as const;
+        const severity = rank[u.severity] >= rank[local.severity] ? u.severity : local.severity;
+        const followUpKey = followUpKeyFor(keys, severity);
         const redFlags = symptoms.filter((s) =>
           ["breathing", "chest-pain", "unconscious", "bleeding", "accident"].includes(s.key)
         );
         const result: ParseResult = {
           symptoms,
-          durationDays: u.durationDays,
-          severity: u.severity,
-          followUpQ: u.followUpQ || parseHinglish(transcript).followUpQ,
+          durationDays: u.durationDays ?? local.durationDays,
+          severity,
+          followUpQ: u.followUpQ || local.followUpQ,
           followUpKey,
           redFlags,
         };
