@@ -25,7 +25,7 @@ interface Stats {
  *  patient segments + CSV, medicine-plan wizard, family composer. */
 export default function AshaPage() {
   const { user, ready } = useMockUser();
-  const { tr } = useI18n();
+  const { tr, lang } = useI18n();
   const [stats, setStats] = useState<Stats | null>(null);
   const [med, setMed] = useState("");
   const [pat, setPat] = useState("u-meena");
@@ -219,7 +219,8 @@ export default function AshaPage() {
                   stopSpeaking();
                   setMsgListening(true);
                   const stop = startListening({
-                    lang: user?.lang ?? "hi",
+                    lang,
+                    uiLang: lang,
                     onFinal: (t) => {
                       setMsg(t);
                       setMsgListening(false);

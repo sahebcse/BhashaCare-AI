@@ -7,6 +7,16 @@ function withSymptoms(row: Record<string, unknown>) {
   return { ...row, symptoms: JSON.parse((row.symptoms as string) || "[]") };
 }
 
+function withRx(rx: Record<string, unknown>) {
+  let advice: unknown = [];
+  try {
+    advice = JSON.parse((rx.advice as string) || "[]");
+  } catch {
+    advice = [];
+  }
+  return { ...rx, items: JSON.parse((rx.items as string) || "[]"), advice };
+}
+
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -37,9 +47,7 @@ export async function GET(
     .get(id) as Record<string, unknown> | undefined;
   return NextResponse.json({
     ...withSymptoms(row),
-    prescription: rx
-      ? { ...rx, items: JSON.parse((rx.items as string) || "[]") }
-      : null,
+    prescription: rx ? withRx(rx) : null,
   });
 }
 

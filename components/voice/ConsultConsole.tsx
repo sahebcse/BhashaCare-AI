@@ -154,6 +154,9 @@ export function ConsultConsole({
                   onClick={() => {
                     if (dictating) return;
                     setDictating(true);
+                    // Dictates into the ENGLISH summary field, so recognition is
+                    // fixed to en-IN by design (not the dropdown). The
+                    // patient-language textarea has no mic — typed/translated.
                     const stop = startListening({
                       lang: "en",
                       uiLang: "en",

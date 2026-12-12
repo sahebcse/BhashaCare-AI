@@ -555,7 +555,9 @@ export function startListeningWispr(h: ListenHandlers): () => void {
     }
     const form = new FormData();
     form.append("audio", blob, "speech.wav");
-    form.append("lang", h.lang === "en" ? "en-IN" : "hi-IN");
+    // Dropdown contract, all six languages: Sarvam gets bn-IN/mr-IN/te-IN/
+    // ta-IN exactly as selected — never collapsed to Hindi.
+    form.append("lang", speechLang(h.lang ?? "hi"));
     try {
       const res = await fetch("/api/transcribe", { method: "POST", body: form });
       const data = await res.json().catch(() => null);

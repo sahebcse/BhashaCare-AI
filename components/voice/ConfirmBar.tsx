@@ -18,10 +18,14 @@ export function ConfirmBar({
   onYes: () => void;
   onNo: () => void;
 }) {
-  const { tr } = useI18n();
+  const { tr, lang } = useI18n();
   useEffect(() => {
     if (!active) return;
+    // Confirm words (haan/yes/na/no) heard in the dropdown language —
+    // "yes" under an English dropdown must not go through hi-IN.
     const stop = startListening({
+      lang,
+      uiLang: lang,
       onFinal: (text) => {
         const c = detectConfirm(text);
         if (c === "yes") {

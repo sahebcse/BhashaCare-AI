@@ -76,7 +76,7 @@ export default function RemindersPage() {
     setHeard("");
     setListeningFor(`${id}:${slot}`);
     stopRef.current = startListening({
-      lang: user.lang,
+      lang,
       uiLang: lang,
       onFinal: (text) => {
         setListeningFor(null);

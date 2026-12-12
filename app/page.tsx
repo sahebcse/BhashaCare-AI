@@ -118,7 +118,7 @@ export default function Home() {
       const res = await fetch("/api/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transcript, lang: user?.lang ?? lang }),
+        body: JSON.stringify({ transcript, lang }),
       });
       if (!res.ok) throw new Error("parse failed");
       const data: ParseResult & { provider?: string } = await res.json();
@@ -158,6 +158,9 @@ export default function Home() {
     }
     // Meet-style chooser: several inputs + no saved pick → ask which
     // microphone to use before listening (device choice persists).
+    // Recognition language = the UI dropdown, always. (Profile language
+    // previously leaked in and Sarvam transliterated English speech
+    // into Devanagari.) The dropdown is the user's explicit contract.
     if (!selectedDeviceId()) {
       void listMicDevices().then((devs) => {
         if (devs.length > 1) setPickerOpen(true);
@@ -171,6 +174,9 @@ export default function Home() {
   const beginListening = () => {
     // Guard: never run two recognizers — the second start() throws and the
     // first dies with 'aborted', which used to surface as a mystery error.
+    // Recognition language = the UI dropdown, always. The profile language
+    // never leaks in here: with English selected, English goes to STT —
+    // never transliterated Hindi.
     stopRef.current?.();
     stopSpeaking();
     setError(null);
@@ -181,7 +187,7 @@ export default function Home() {
     setInterim("");
     setPhase("listening");
     stopRef.current = startListening({
-      lang: user?.lang ?? lang,
+      lang,
       uiLang: lang,
       onInterim: setInterim,
       onFinal: handleFinal,
@@ -218,15 +224,13 @@ export default function Home() {
     if (!parse) return;
     setPhase("saving");
     try {
-      // Store the language actually spoken, not just the UI language —
-      // downstream audio (dosage, follow-ups) must match the patient's tongue.
-      const spokenLang = detectLang(finalText, lang as DetectedLang);
+      // Stored language = the dropdown contract the transcript was made in.
       const res = await fetch("/api/cases", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           patientId: user?.id ?? "u-meena",
-          lang: spokenLang,
+          lang,
           transcript: finalText,
           symptoms: parse.symptoms,
           severity: parse.severity,

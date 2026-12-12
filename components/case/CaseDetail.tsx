@@ -51,6 +51,49 @@ export function CaseDetail({ id }: { id: string }) {
   const [flags, setFlags] = useState<ProviderFlags | null>(null);
   const [missing, setMissing] = useState(false);
   const [recap, setRecap] = useState<{ bullets: string[]; provider: string } | null>(null);
+  const [translatedAdvice, setTranslatedAdvice] = useState<string[]>([]);
+  const [translatedRecap, setTranslatedRecap] = useState<string[]>([]);
+  const [showTranslated, setShowTranslated] = useState(false);
+  const [translating, setTranslating] = useState(false);
+
+  // On-demand cross-language viewing: English Rx → Hindi (or any of the
+  // six) for the patient, Hindi transcript → English for the record.
+  // Translates advice bullets + recap bullets together (one LLM call);
+  // medicine names/doses are preserved by the endpoint. Without a key
+  // the endpoint 503s and the UI keeps showing the source text.
+  const toggleTranslate = async () => {
+    if (showTranslated) {
+      setShowTranslated(false);
+      return;
+    }
+    if (translatedAdvice.length > 0 || translatedRecap.length > 0) {
+      setShowTranslated(true);
+      return;
+    }
+    const recapBullets = recap?.bullets ?? [];
+    const texts = [...adviceList, ...recapBullets].slice(0, 10);
+    if (texts.length === 0) return;
+    setTranslating(true);
+    try {
+      const res = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ texts, from: data?.lang ?? "hi", to: lang }),
+      });
+      if (res.ok) {
+        const j = await res.json();
+        if (Array.isArray(j.translations) && j.translations.length === texts.length) {
+          setTranslatedAdvice(j.translations.slice(0, adviceList.length));
+          setTranslatedRecap(j.translations.slice(adviceList.length));
+          setShowTranslated(true);
+        }
+      }
+    } catch {
+      /* keep original text */
+    } finally {
+      setTranslating(false);
+    }
+  };
 
   const load = () => {
     fetch(`/api/cases/${id}`, { headers: authHeaders() })
@@ -207,9 +250,21 @@ export function CaseDetail({ id }: { id: string }) {
 
       {recap && recap.bullets.length > 0 && (
         <Card>
-          <h2 className="text-lg font-extrabold text-slate-900">📋 {tr("case.recap")}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-extrabold text-slate-900">📋 {tr("case.recap")}</h2>
+            {lang !== data.lang && (adviceList.length > 0 || recap.bullets.length > 0) && (
+              <button
+                type="button"
+                onClick={toggleTranslate}
+                disabled={translating}
+                className="min-h-[44px] rounded-lg bg-teal-50 px-3 text-sm font-bold text-teal-800 hover:bg-teal-100"
+              >
+                🌐 {showTranslated ? tr("case.showOriginal") : tr("case.translate")}
+              </button>
+            )}
+          </div>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-slate-700">
-            {recap.bullets.map((b, i) => (
+            {(showTranslated && translatedRecap.length > 0 ? translatedRecap : recap.bullets).map((b, i) => (
               <li key={i}>{b}</li>
             ))}
           </ul>
@@ -221,11 +276,25 @@ export function CaseDetail({ id }: { id: string }) {
           <RxCard items={rxItems} />
           {adviceList.length > 0 && (
             <Card>
-              <h2 className="font-bold text-slate-900">📋 {tr("doctor.adviceTitle")}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-bold text-slate-900">📋 {tr("doctor.adviceTitle")}</h2>
+                {lang !== data.lang && (
+                  <button
+                    type="button"
+                    onClick={toggleTranslate}
+                    disabled={translating}
+                    className="min-h-[44px] rounded-lg bg-teal-50 px-3 text-sm font-bold text-teal-800 hover:bg-teal-100"
+                  >
+                    🌐 {showTranslated ? tr("case.showOriginal") : tr("case.translate")}
+                  </button>
+                )}
+              </div>
               <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-sm text-slate-700">
-                {adviceList.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
+                {(showTranslated && translatedAdvice.length > 0 ? translatedAdvice : adviceList).map(
+                  (a, i) => (
+                    <li key={i}>{a}</li>
+                  )
+                )}
               </ul>
             </Card>
           )}

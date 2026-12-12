@@ -26,7 +26,7 @@ export default function ClinicEntry() {
     if (listening) return;
     setListening(true);
     const stop = startListening({
-      lang: "hi",
+      lang,
       uiLang: lang,
       onFinal: (t) => {
         setListening(false);

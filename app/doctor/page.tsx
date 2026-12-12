@@ -19,7 +19,6 @@ import { startListeningAuto as startListening, stopSpeaking, detectConfirm } fro
 import { toast } from "@/lib/toast";
 import { followUpText } from "@/lib/i18n";
 import { followUpKeyFor, type DoseItem } from "@/lib/parse-hinglish";
-import { detectLang, type DetectedLang } from "@/lib/lang-detect";
 
 interface QueueCase {
   id: string;
@@ -141,7 +140,7 @@ export default function DoctorPage() {
     setInterim("");
     setListening(true);
     stopRef.current = startListening({
-      lang: user?.lang ?? lang,
+      lang,
       uiLang: lang,
       onInterim: setInterim,
       onFinal: (text) => {
@@ -161,13 +160,12 @@ export default function DoctorPage() {
     if (!selected) return;
     setBusy(true);
     try {
-      // Dictation language is detected from what's SAID, not the UI:
-      // English dictation must not come back as Hindi text.
-      const spoken = detectLang(transcript, (user?.lang ?? lang) as DetectedLang);
+      // Recognition language = the UI dropdown contract (never the profile):
+      // English selected → English transcript, even for a Hindi profile.
       const res = await fetch("/api/prescribe", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ caseId: selected.id, transcript, lang: spoken }),
+        body: JSON.stringify({ caseId: selected.id, transcript, lang }),
       });
       if (!res.ok) throw new Error("prescribe failed");
       const data = await res.json();
@@ -263,7 +261,7 @@ export default function DoctorPage() {
             onClick={() => {
               stopSpeaking();
               const stop = startListening({
-                lang: user?.lang ?? lang,
+                lang,
                 uiLang: lang,
                 onFinal: (text) => {
                   const t = text.toLowerCase();
@@ -435,7 +433,7 @@ export default function DoctorPage() {
                   onClick={() => {
                     stopSpeaking();
                     const stop = startListening({
-                      lang: user?.lang ?? lang,
+                      lang,
                       uiLang: lang,
                       onFinal: (text) => {
                         if (detectConfirm(text) === "yes") void markDone();
