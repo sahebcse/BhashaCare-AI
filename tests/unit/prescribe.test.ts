@@ -143,6 +143,59 @@ describe("validation gate (finale: code decides, doctor confirms)", () => {
       "missing-dose"
     );
   });
+
+  it("PUT updates items + advice, re-validates, keeps doctor", async () => {
+    const { PUT } = await import("@/app/api/prescribe/route");
+    const putReq = (body: unknown) =>
+      new Request("http://localhost/api/prescribe", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-user-id": "u-doc" },
+        body: JSON.stringify(body),
+      });
+    await POST(req({ caseId, transcript: "Dolo 650 subah 2 din" }));
+    const res = await PUT(
+      putReq({
+        caseId,
+        items: [
+          { name: "Dolo", dose: "650mg", freqKey: "morning", freqHi: "x", days: 2, needsConfirm: false, confirmed: true },
+        ],
+        advice: ["Take rest", "Drink warm water"],
+      })
+    );
+    expect(res.status).toBe(201);
+    const data = await res.json();
+    expect(data.blocked).toBe(false);
+    expect(data.advice).toEqual(["Take rest", "Drink warm water"]);
+    expect(data.doctorName).toBe("Dr Test");
+    expect(data.items[0].confirmed).toBe(true);
+    const row = getDb().prepare("SELECT advice FROM prescriptions WHERE caseId = ?").get(caseId) as {
+      advice: string;
+    };
+    expect(JSON.parse(row.advice)).toHaveLength(2);
+  });
+
+  it("PUT rejects bad payloads and unknown cases", async () => {
+    const { PUT } = await import("@/app/api/prescribe/route");
+    const putReq = (body: unknown) =>
+      new Request("http://localhost/api/prescribe", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-user-id": "u-doc" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+    expect((await PUT(putReq({ caseId, items: [], advice: [] }))).status).toBe(400);
+    expect(
+      (
+        await PUT(
+          putReq({
+            caseId: "case-nope",
+            items: [{ name: "X", dose: "1mg", freqKey: "night", freqHi: "x", days: 1, needsConfirm: false, confirmed: true }],
+            advice: [],
+          })
+        )
+      ).status
+    ).toBe(404);
+    expect((await PUT(putReq("{oops"))).status).toBe(400);
+  });
 });
 
 describe("buildInstructionsHi", () => {

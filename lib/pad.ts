@@ -28,6 +28,7 @@ export interface PadData {
   transcript: string;
   items: PadItem[];
   instructions: string;
+  advice?: string[];
 }
 
 /** Plain-text pad for clipboard/WhatsApp sharing (Unicode, no markup). */
@@ -54,6 +55,12 @@ export function buildPadText(p: PadData): string {
   if (p.instructions) {
     lines.push("");
     lines.push(`Instructions: ${p.instructions}`);
+  }
+  const advice = p.advice ?? [];
+  if (advice.length > 0) {
+    lines.push("");
+    lines.push("Doctor's advice:");
+    advice.forEach((a) => lines.push(`- ${a}`));
   }
   lines.push("");
   lines.push("Listen to dosage audio in the BhashaCare app (My Prescriptions).");

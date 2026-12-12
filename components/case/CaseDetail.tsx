@@ -35,6 +35,8 @@ interface CaseDetailData {
   prescription: {
     items: DoseItem[];
     instructionsHi: string;
+    instructionsEn?: string | null;
+    advice?: string[];
     doctorName?: string | null;
   } | null;
 }
@@ -48,6 +50,7 @@ export function CaseDetail({ id }: { id: string }) {
   const [data, setData] = useState<CaseDetailData | null>(null);
   const [flags, setFlags] = useState<ProviderFlags | null>(null);
   const [missing, setMissing] = useState(false);
+  const [recap, setRecap] = useState<{ bullets: string[]; provider: string } | null>(null);
 
   const load = () => {
     fetch(`/api/cases/${id}`, { headers: authHeaders() })
@@ -77,6 +80,12 @@ export function CaseDetail({ id }: { id: string }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((f: ProviderFlags | null) => {
         if (!cancelled && f) setFlags(f);
+      })
+      .catch(() => {});
+    fetch(`/api/recap?caseId=${encodeURIComponent(id)}`, { headers: authHeaders() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rc: { bullets: string[]; provider: string } | null) => {
+        if (!cancelled && rc) setRecap(rc);
       })
       .catch(() => {});
     return () => {
@@ -128,7 +137,18 @@ export function CaseDetail({ id }: { id: string }) {
     );
 
   const rxItems = (data.prescription?.items ?? []) as LocalDoseItem[];
-  const rxText = rxItems.length > 0 ? rxSentence(lang, rxItems) : "";
+  const advice = (data.prescription?.advice ?? []) as unknown[];
+  const adviceList = advice.filter((a): a is string => typeof a === "string" && a.length > 0);
+  // Spoken language leads: a Hindi dictation must not render as Hindi text
+  // when the doctor spoke English (and vice versa).
+  const caseLang = (["hi", "en", "bn", "mr", "te", "ta"] as const).includes(data.lang as never)
+    ? data.lang
+    : lang;
+  const rxText = rxItems.length > 0 ? rxSentence(caseLang, rxItems) : "";
+  const instructions =
+    caseLang === "en" && data.prescription?.instructionsEn
+      ? (data.prescription.instructionsEn as string)
+      : (data.prescription?.instructionsHi ?? "");
 
   return (
     <div className="flex flex-col gap-4" lang={lang}>
@@ -185,12 +205,33 @@ export function CaseDetail({ id }: { id: string }) {
         />
       )}
 
+      {recap && recap.bullets.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-extrabold text-slate-900">📋 {tr("case.recap")}</h2>
+          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm text-slate-700">
+            {recap.bullets.map((b, i) => (
+              <li key={i}>{b}</li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {data.prescription ? (
         <div className="flex flex-col gap-3">
           <RxCard items={rxItems} />
+          {adviceList.length > 0 && (
+            <Card>
+              <h2 className="font-bold text-slate-900">📋 {tr("doctor.adviceTitle")}</h2>
+              <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-sm text-slate-700">
+                {adviceList.map((a, i) => (
+                  <li key={i}>{a}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {rxText && (
             <>
-              <ListenButton text={rxText} lang={lang} natural />
+              <ListenButton text={rxText} lang={caseLang} natural />
               {lang !== data.lang && (
                 <p className="text-center text-sm text-slate-500">{tr("case.hearMine")}</p>
               )}
@@ -206,7 +247,8 @@ export function CaseDetail({ id }: { id: string }) {
               doctorName: data.prescription.doctorName ?? data.assigneeName ?? null,
             }}
             items={rxItems}
-            instructions={data.prescription.instructionsHi}
+            instructions={instructions}
+            advice={adviceList}
           />
         </div>
       ) : (

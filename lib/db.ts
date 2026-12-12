@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS prescriptions (
   instructionsEn TEXT,
   needsKey INTEGER NOT NULL DEFAULT 0,
   doctorName TEXT,
+  advice TEXT NOT NULL DEFAULT '[]',
   createdAt TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS clinical_notes (
@@ -140,6 +141,9 @@ export function getDb(): DatabaseSync {
       .all() as { name: string }[];
     if (!rxCols.some((c) => c.name === "doctorName")) {
       db.exec("ALTER TABLE prescriptions ADD COLUMN doctorName TEXT");
+    }
+    if (!rxCols.some((c) => c.name === "advice")) {
+      db.exec("ALTER TABLE prescriptions ADD COLUMN advice TEXT NOT NULL DEFAULT '[]'");
     }
   } catch {
     /* PRAGMA unavailable — column comes from SCHEMA on fresh DBs */

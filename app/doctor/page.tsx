@@ -9,6 +9,7 @@ import { MicButton } from "@/components/voice/MicButton";
 import { TranscriptView } from "@/components/voice/TranscriptView";
 import { SymptomCard } from "@/components/case/SymptomCard";
 import { RxCard } from "@/components/case/RxCard";
+import { RxItemEditor, type EditableRxItem } from "@/components/case/RxItemEditor";
 import { AssignBar } from "@/components/case/AssignBar";
 import { useMockUser } from "@/components/layout/MockUserBar";
 import { authHeaders } from "@/lib/mock-auth";
@@ -18,6 +19,7 @@ import { startListeningAuto as startListening, stopSpeaking, detectConfirm } fro
 import { toast } from "@/lib/toast";
 import { followUpText } from "@/lib/i18n";
 import { followUpKeyFor, type DoseItem } from "@/lib/parse-hinglish";
+import { detectLang, type DetectedLang } from "@/lib/lang-detect";
 
 interface QueueCase {
   id: string;
@@ -49,11 +51,11 @@ export default function DoctorPage() {
   const [dictation, setDictation] = useState("");
   const [typed, setTyped] = useState("");
   const [rx, setRx] = useState<{
-    items: DoseItem[];
+    items: EditableRxItem[];
+    advice: string[];
     instructionsHi: string;
     blocked: boolean;
   } | null>(null);
-  const [confirmArmed, setConfirmArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -159,15 +161,22 @@ export default function DoctorPage() {
     if (!selected) return;
     setBusy(true);
     try {
+      // Dictation language is detected from what's SAID, not the UI:
+      // English dictation must not come back as Hindi text.
+      const spoken = detectLang(transcript, (user?.lang ?? lang) as DetectedLang);
       const res = await fetch("/api/prescribe", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ caseId: selected.id, transcript, lang: user?.lang ?? lang }),
+        body: JSON.stringify({ caseId: selected.id, transcript, lang: spoken }),
       });
       if (!res.ok) throw new Error("prescribe failed");
       const data = await res.json();
-      setRx({ items: data.items, instructionsHi: data.instructionsHi, blocked: data.blocked === true });
-      setConfirmArmed(false);
+      setRx({
+        items: (data.items as EditableRxItem[]).map((it) => ({ ...it, confirmed: false })),
+        advice: Array.isArray(data.advice) ? data.advice : [],
+        instructionsHi: data.instructionsHi,
+        blocked: data.blocked === true,
+      });
       toast(tr(data.blocked === true ? "rx.blocked" : "doctor.rxSaved"));
     } catch {
       setError(tr("doctor.dictateFail"));
@@ -176,11 +185,37 @@ export default function DoctorPage() {
     }
   };
 
+  const saveEdits = async () => {
+    if (!selected || !rx) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/prescribe", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...authHeaders() },
+        body: JSON.stringify({ caseId: selected.id, items: rx.items, advice: rx.advice }),
+      });
+      if (!res.ok) throw new Error("prescribe failed");
+      const data = await res.json();
+      setRx({
+        items: data.items,
+        advice: Array.isArray(data.advice) ? data.advice : rx.advice,
+        instructionsHi: data.instructionsHi,
+        blocked: data.blocked === true,
+      });
+      toast(tr("doctor.rxSaved"));
+    } catch {
+      setError(tr("doctor.dictateFail"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const allConfirmed = !!rx && rx.items.length > 0 && rx.items.every((it) => it.confirmed);
+
   const markDone = async () => {
-    if (!selected) return;
-    // Validation gate: flagged Rx needs an explicit second tap to close.
-    if (rx?.blocked && !confirmArmed) {
-      setConfirmArmed(true);
+    if (!selected || !rx) return;
+    // Gate: every medicine bullet confirmed (all 4 fields verified by eye).
+    if (!allConfirmed) {
       toast(tr("rx.blocked"));
       return;
     }
@@ -380,10 +415,19 @@ export default function DoctorPage() {
                 </div>
               )}
               <RxCard items={rx.items} />
+              <RxItemEditor
+                items={rx.items}
+                advice={rx.advice}
+                lang={lang}
+                saving={busy}
+                onItems={(items) => setRx({ ...rx, items })}
+                onAdvice={(advice) => setRx({ ...rx, advice })}
+                onSave={saveEdits}
+              />
               <div className="flex gap-2">
                 <div className="flex-1">
-                  <Button onClick={markDone} disabled={busy}>
-                    {rx.blocked && !confirmArmed ? tr("doctor.confirmClose") : tr("doctor.markDone")}
+                  <Button onClick={markDone} disabled={busy || !allConfirmed}>
+                    {allConfirmed ? tr("doctor.markDone") : tr("doctor.confirmClose")}
                   </Button>
                 </div>
                 <button

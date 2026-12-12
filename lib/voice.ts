@@ -445,6 +445,48 @@ export async function speakNatural(text: string, lang: string = "hi"): Promise<b
   }
 }
 
+let serverTtsCache: boolean | null = null;
+
+/** Is the natural server voice available? Cached per page load. */
+export async function serverTtsAvailable(): Promise<boolean> {
+  if (serverTtsCache !== null) return serverTtsCache;
+  try {
+    const res = await fetch("/api/flags");
+    const flags = res.ok ? await res.json() : null;
+    serverTtsCache = flags?.sarvamConfigured === true;
+  } catch {
+    serverTtsCache = false;
+  }
+  return serverTtsCache;
+}
+
+/**
+ * Speak in the RESPONSE's language, not the UI's: picks a native browser
+ * voice matching the text's script, and when none is installed prefers the
+ * natural server voice (Sarvam bulbul) over a wrong-language robot voice.
+ * Falls back to plain browser speech so it never goes silent.
+ */
+export async function speakSmart(text: string, lang: string, rate = 0.95): Promise<void> {
+  if (typeof window === "undefined") return;
+  const { detectLang } = await import("./lang-detect");
+  const spoken = detectLang(text, "en");
+  const base = speechLang(spoken === "en" ? "en" : spoken).split("-")[0];
+  const voices =
+    typeof window.speechSynthesis !== "undefined" ? window.speechSynthesis.getVoices() : [];
+  const match = voices.find((v) => v.lang.toLowerCase().startsWith(base));
+  if (match) {
+    stopSpeaking();
+    speak(text, spoken, rate);
+    return;
+  }
+  if (await serverTtsAvailable()) {
+    const ok = await speakNatural(text, spoken);
+    if (ok) return;
+  }
+  stopSpeaking();
+  speak(text, spoken, rate);
+}
+
 /** Voice confirm gate: haan/yes vs nahi/no. Null = unclear → keep listening / tap. */
 export function detectConfirm(text: string): "yes" | "no" | null {
   const t = ` ${text.toLowerCase()} `;

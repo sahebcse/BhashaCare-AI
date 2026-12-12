@@ -40,12 +40,21 @@ export const prescribeItemSchema = z.object({
   freqEn: z.string().optional(),
   days: z.number().int().positive().nullable().default(null),
   needsConfirm: z.boolean().default(false),
+  /** Doctor explicitly confirmed all four fields (name/dose/schedule/days). */
+  confirmed: z.boolean().default(false),
 });
 
 export const prescribeRequestSchema = z.object({
   caseId: z.string().min(1),
   transcript: z.string().trim().min(1, "transcript must not be empty"),
   lang: langSchema.default("hi"),
+});
+
+/** Doctor corrections: full item list + advice bullets, re-validated server-side. */
+export const updatePrescriptionSchema = z.object({
+  caseId: z.string().min(1),
+  items: z.array(prescribeItemSchema).min(1),
+  advice: z.array(z.string().trim().min(1).max(500)).max(10).default([]),
 });
 
 /** Finale — adherence + calls + notes + consent + messaging. */

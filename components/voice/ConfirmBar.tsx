@@ -45,7 +45,13 @@ export function ConfirmBar({
     <div className="flex flex-col gap-2 rounded-2xl bg-teal-800 p-4 text-white">
       <p className="text-center text-lg font-bold">{tr("home.reviewQ")}</p>
       <div className="grid grid-cols-2 gap-2">
-        <Button onClick={onYes} className="bg-white text-teal-900 hover:bg-teal-50">
+        <Button
+          onClick={onYes}
+          className="bg-white hover:bg-teal-50"
+          // Inline style beats the variant's text-white regardless of the
+          // generated CSS order (white-on-white made the label invisible).
+          style={{ backgroundColor: "#ffffff", color: "#0f766e" }}
+        >
           {tr("home.yes")}
         </Button>
         <Button onClick={onNo} variant="secondary">

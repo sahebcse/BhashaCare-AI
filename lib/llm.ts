@@ -135,9 +135,9 @@ export async function understandSymptoms(
   };
 }
 
-const RX_SYSTEM = `You are a prescription structuring assistant for Indian doctors. Doctors dictate in Hindi/Hinglish/English ("Paracetamol 650 subah shaam 3 din"). Reply with ONLY a JSON object, no other text:
-{"items":[{"name":"<medicine name as said>","dose":"<e.g. 650mg or null>","freq":"<morning|evening|morning-evening|night|thrice|as-directed>","days":<integer or null>}]}
-Never invent a dose or days — use null when not said. Split multiple medicines into separate items.`;
+const RX_SPLIT_SYSTEM = `You split a doctor's spoken prescription into MEDICINES and ADVICE. Doctors dictate in Hindi/Hinglish/English ("Paracetamol 650 subah shaam 3 din, take good sleep and go for morning walk"). Reply with ONLY a JSON object, no other text:
+{"medicines":[{"name":"<medicine name as said>","dose":"<e.g. 650mg or null>","freq":"<morning|evening|morning-evening|night|thrice|as-directed>","days":<integer or null>}],"advice":["<each lifestyle instruction as said, in the speaker's language>"]}
+Medicines: anything swallowed or applied that has (or should have) a dose or schedule. Advice: rest, water, sleep, walks, diet, follow-up visits, warnings — free text, every instruction kept as its own bullet. Never invent a dose, freq or days: use null. If unsure whether something is a medicine, put it in medicines with null fields.`;
 
 export interface LlmRxItem {
   name: string;
@@ -146,28 +146,51 @@ export interface LlmRxItem {
   days: number | null;
 }
 
+/** Doctor side: dictated text → structured medicines + free-form advice.
+ *  Medicines carry the 4 compulsory fields; lifestyle instructions come
+ *  back as advice bullets — never dropped, never merged into medicines. */
+export interface LlmRxSplit {
+  medicines: LlmRxItem[];
+  advice: string[];
+}
+
 /** Doctor side: dictated prescription → structured items (validated downstream). */
 export async function understandPrescription(
   transcript: string,
   env: LlmEnv = process.env as LlmEnv
 ): Promise<LlmRxItem[]> {
+  return (await understandRxSplit(transcript, env)).medicines;
+}
+
+export async function understandRxSplit(
+  transcript: string,
+  env: LlmEnv = process.env as LlmEnv
+): Promise<LlmRxSplit> {
   const raw = await chatComplete(
     [
-      { role: "system", content: RX_SYSTEM },
+      { role: "system", content: RX_SPLIT_SYSTEM },
       { role: "user", content: transcript.slice(0, 1000) },
     ],
     env
   );
   const o = extractJsonObject(raw) as Record<string, unknown>;
-  if (!o || typeof o !== "object" || !Array.isArray(o.items)) {
+  if (!o || typeof o !== "object" || !Array.isArray(o.medicines)) {
     throw new LlmError("bad-payload", "rx shape wrong");
   }
-  return (o.items as Record<string, unknown>[])
-    .filter((it) => typeof it?.name === "string" && it.name.trim())
-    .map((it) => ({
-      name: String(it.name).trim(),
-      dose: typeof it.dose === "string" && it.dose.trim() ? it.dose.trim() : null,
-      freq: typeof it.freq === "string" ? it.freq : "as-directed",
-      days: typeof it.days === "number" && it.days > 0 ? Math.floor(it.days) : null,
+  const medicines = (o.medicines as Record<string, unknown>[])
+    .filter((m) => typeof m?.name === "string" && (m.name as string).trim())
+    .map((m) => ({
+      name: (m.name as string).trim(),
+      dose:
+        typeof m.dose === "string" && (m.dose as string).trim() ? (m.dose as string).trim() : null,
+      freq: typeof m.freq === "string" ? (m.freq as string) : "as-directed",
+      days:
+        typeof m.days === "number" && (m.days as number) > 0 ? Math.floor(m.days as number) : null,
     }));
+  const advice = Array.isArray(o.advice)
+    ? (o.advice as unknown[])
+        .filter((a): a is string => typeof a === "string" && a.trim().length > 0)
+        .map((a) => a.trim())
+    : [];
+  return { medicines, advice };
 }

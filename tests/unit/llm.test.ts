@@ -71,13 +71,30 @@ describe("llm understanding layer (server-only, OpenAI-compatible)", () => {
     vi.stubGlobal(
       "fetch",
       chatReply(
-        '{"items":[{"name":"Paracetamol","dose":"650mg","freq":"morning-evening","days":3},{"name":"Cough syrup","dose":null,"freq":"night","days":null}]}'
+        '{"medicines":[{"name":"Paracetamol","dose":"650mg","freq":"morning-evening","days":3},{"name":"Cough syrup","dose":null,"freq":"night","days":null}],"advice":[]}'
       )
     );
     const items = await understandPrescription("Paracetamol 650 subah shaam 3 din, cough syrup raat ko", ENV);
     expect(items[0]).toMatchObject({ name: "Paracetamol", dose: "650mg", days: 3 });
     expect(items[1].dose).toBeNull();
     expect(items[1].days).toBeNull();
+  });
+
+  it("splits medicines from lifestyle advice (user's example)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      chatReply(
+        '{"medicines":[{"name":"Paracetamol 650","dose":"650mg","freq":"thrice","days":7}],"advice":["Take good sleep","Go for morning walk"]}'
+      )
+    );
+    const { understandRxSplit } = await import("@/lib/llm");
+    const out = await understandRxSplit(
+      "ek paracetamol 650 mg three times a day for one week also take good sleep and go for morning walk",
+      ENV
+    );
+    expect(out.medicines).toHaveLength(1);
+    expect(out.medicines[0]).toMatchObject({ dose: "650mg", days: 7 });
+    expect(out.advice).toEqual(["Take good sleep", "Go for morning walk"]);
   });
 
   it("401 → upstream (caller falls back to local parser)", async () => {

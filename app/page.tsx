@@ -18,6 +18,7 @@ import {
   startListeningAuto as startListening,
   stopSpeaking,
   speak,
+  speakSmart,
   diagnoseVoice,
   listenErrorText,
   listMicDevices,
@@ -129,7 +130,7 @@ export default function Home() {
       const spoken = detectLang(transcript, lang as DetectedLang);
       const question = followUpText(data.followUpKey, spoken, data.followUpQ);
       setFollowUpSpoken(question);
-      speak(question, spoken);
+      void speakSmart(question, spoken);
     } catch {
       setError(tr("home.parseFail"));
       setPhase("idle");

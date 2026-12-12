@@ -35,10 +35,12 @@ export function PrescriptionPad({
   caseData,
   items,
   instructions,
+  advice = [],
 }: {
   caseData: PadCase;
   items: PadRxItem[];
   instructions: string;
+  advice?: string[];
 }) {
   const { tr, lang } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -62,6 +64,7 @@ export function PrescriptionPad({
         days: it.days,
       })),
       instructions,
+      advice,
     });
 
   const copy = async () => {
@@ -146,6 +149,16 @@ export function PrescriptionPad({
             <span className="font-bold">{tr("pad.instructions")}: </span>
             {instructions}
           </p>
+        )}
+        {advice.length > 0 && (
+          <div className="mt-3 text-sm">
+            <p className="font-bold">{tr("doctor.adviceTitle")}</p>
+            <ul className="mt-1 list-disc pl-5">
+              {advice.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
+          </div>
         )}
         <div className="mt-6 flex items-end justify-between gap-4">
           <p className="text-xs text-slate-500">{tr("pad.audioNote")}</p>

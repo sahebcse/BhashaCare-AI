@@ -30,9 +30,9 @@ Legend: ✅ Live now · 🟡 Partial (works, finishing in sprint) · ❌ Pending
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | 1 | Severity-triaged queue + all/mine/unassigned filters | ✅ | Live counts, refresh-proof |
-| 2 | Voice-to-prescription dictation | ✅ | Mic or typed; Hinglish dosage parser |
+| 2 | Voice-to-prescription dictation | ✅ | Mic or typed; spoken language auto-detected (English stays English); Hinglish dosage parser; medicines auto-split from advice |
 | 3 | Structured Rx card (dose / frequency / days) | ✅ | Never invents a dose |
-| 4 | Rx validation gate (unknown drug / missing dose → clarify) | ✅ | Wired into `/api/prescribe` (`blocked` flag); two-tap doctor confirm on flagged items |
+| 4 | Rx validation gate (unknown drug / missing dose → clarify) | ✅ | Wired into `/api/prescribe` (`blocked` flag); per-bullet 4-field confirm required to close |
 | 5 | Clinical-note editor (English OPD summary) | ✅ | Saved per case, printable |
 | 6 | Case assignment / transfer among doctors + helpers | ✅ | Server-validated roles |
 | 7 | Translation console (doctor side + both-way replay) | ✅ | |
@@ -87,7 +87,7 @@ Special awards in reach: **Best Use of Voice** (on-device + bulbul playback), **
 
 | Hour | Task | Rubric |
 |---|---|---|
-| 0–1 | ✅ DONE — Rx validation wired (`blocked` + two-tap confirm) | Depth 50% |
+| 0–1 | ✅ DONE — Rx validation wired (`blocked` + per-bullet confirm) | Depth 50% |
 | 1–2 | ✅ DONE — patient reminders + tap/voice dose-ack screen | Depth + Voice-first |
 | 2–3 | Sarvam live-key rehearsal (STT + bulbul), fallback drill (keys out, Wi-Fi off) | Reliability 20% |
 | 3–4 | Mentor feedback fixes (reserve — do NOT start new features) | Reliability |
@@ -228,7 +228,7 @@ Status: ✅ handled (mechanism given) · 🟡 partial (what exists → sprint fi
 - Risk: "HIGH case sits unseen?" → ✅ Urgent pills + red-flag call alerts surface outside the queue; assignment ensures ownership.
 
 **D2 · Voice Rx dictation**
-- Depth: "Hindi dictation → structured how?" → ✅ Same Hinglish engine (dose/freq/days regex) + `/api/prescribe`; multi-drug split; interim transcript shown.
+- Depth: "Hindi dictation → structured how?" → ✅ Spoken language auto-detected per utterance (English dictation stays English); same Hinglish engine (dose/freq/days regex) + `/api/prescribe` (+AI split when keyed); multi-drug split; interim transcript shown.
 - Reliability: "Noisy OPD, mumbled dose?" → ✅ Missing dose → `dose:null` + "confirm dose" flag, never invented; typed correction inline.
 - Voice-first: "Faster than typing?" → ✅ Dictate → card < 3 s perceived; the whole point is hands-free during examination.
 - User-fit: "Doctors trust voice notes?" → ✅ Card is a draft until review-approve; nothing issues silently.
@@ -236,7 +236,7 @@ Status: ✅ handled (mechanism given) · 🟡 partial (what exists → sprint fi
 
 **D3 · Structured Rx card**
 - Depth: "Schema?" → ✅ `prescriptions.items[{name, dose, freqHi/freqEn, days, needsConfirm}]`; per-language dosage sentences.
-- Reliability: "Partial dictation?" → ✅ Flagged items render with reasons; close requires a second explicit confirm tap on blocked Rxs ("Confirm flagged & close").
+- Reliability: "Partial dictation?" → ✅ Flagged items render with reasons; Done stays locked until every bullet is explicitly confirmed (4 fields verified by eye).
 - Voice-first: "Hear it back before issuing?" → ✅ Doctor can replay the card via the same Listen path patients use.
 - User-fit: "Why structure, not free text?" → ✅ Structure drives audio playback, adherence charts, and stock math; free text can't.
 - Risk: "30-day antibiotics typo?" → ✅ Days bounded (1–30) in validation; out-of-range → clarify, never save.
@@ -244,7 +244,7 @@ Status: ✅ handled (mechanism given) · 🟡 partial (what exists → sprint fi
 **D4 · Clinical-note editor**
 - Depth: "Where stored?" → ✅ `clinical_notes` per caseId (upsert); read path shared with translation console.
 - Reliability: "Two doctors edit at once?" → ✅ Last-write-wins today; audit logs actor + timestamp; conflict UI is post-finale.
-- Voice-first: "Dictate the note?" → 🟡 Typed today; routes through the same dictation box — voice-note button is a sprint stretch.
+- Voice-first: "Dictate the note?" → ✅ Mic button on the note editor dictates straight into the English summary; typed editing always available.
 - User-fit: "Why English summary?" → ✅ OPD records + referrals run in English; patient side stays in her language.
 - Risk: "Note leaks to wrong patient?" → ✅ Same case-level role gate; caregiver sees only linked.
 
@@ -309,7 +309,7 @@ Status: ✅ handled (mechanism given) · 🟡 partial (what exists → sprint fi
 **A3 · Family composer**
 - Depth: "Where do messages go?" → ✅ `messages` outbox (family/staff audience); local log today, WhatsApp/SMS send behind provider flags.
 - Reliability: "Send fails?" → ✅ Logged either way; status column distinguishes logged vs sent; no silent drops.
-- Voice-first: "Dictate the message?" → 🟡 Typed today; mic-to-message is a sprint stretch (same recognizer, one endpoint).
+- Voice-first: "Dictate the message?" → ✅ Mic button on the composer dictates into the message box; typed always available.
 - User-fit: "Why ASHA-to-family?" → ✅ Camp announcements, missed-dose nudges, stock requests — the coordination layer.
 - Risk: "OTP/PII in messages?" → ✅ PII redaction (`lib/pii.ts`) masks OTP/PIN/digit runs before display/storage; tested.
 
