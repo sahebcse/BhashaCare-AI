@@ -474,9 +474,22 @@ export function startListeningWispr(h: ListenHandlers): () => void {
       h.onError?.(listenErrorText(ui, "empty-heard"), "empty-heard");
       return;
     }
-    const blob = new Blob(chunks, { type: rec?.mimeType || "audio/webm" });
+    const raw = new Blob(chunks, { type: rec?.mimeType || "audio/webm" });
+    // Anvaya parity: re-encode to 16 kHz mono WAV in-browser so Sarvam
+    // receives identical bytes on every machine (no opus-container variance).
+    let blob = raw;
+    try {
+      const { blobToPcm16k } = await import("./whisper-local");
+      const pcm = await blobToPcm16k(raw);
+      if (pcm.length > 0) {
+        const { encodeWav16k } = await import("./wav");
+        blob = encodeWav16k(pcm);
+      }
+    } catch {
+      /* fall back to the raw container */
+    }
     const form = new FormData();
-    form.append("audio", blob, "speech.webm");
+    form.append("audio", blob, "speech.wav");
     form.append("lang", h.lang === "en" ? "en-IN" : "hi-IN");
     try {
       const res = await fetch("/api/transcribe", { method: "POST", body: form });
@@ -811,6 +824,119 @@ export function startListeningLocal(h: ListenHandlers): () => void {
     stopped = true;
   };
 }
+/**
+ * Anvaya-style capture: raw PCM via ScriptProcessor, VAD-gated, encoded to
+ * 16 kHz mono WAV in-browser. Sarvam receives exactly what Anvaya sends it
+ * (turn.wav, audio/wav) — no MediaRecorder codec lottery across machines.
+ */
+export function startListeningWav(
+  h: Pick<ListenHandlers, "uiLang" | "deviceId">,
+  onBlob: (wav: Blob, ms: number) => void,
+  onError: (kind: ListenErrorKind) => void
+): () => void {
+  // Messages are built by the caller from the kind; this helper stays silent.
+  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    onError("unsupported");
+    return () => {};
+  }
+  let stopped = false;
+  let stream: MediaStream | null = null;
+  let ctx: AudioContext | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let raf = 0;
+  const chunks: Float32Array[] = [];
+  const analyserBuf = new Float32Array(2048);
+  let heard = false;
+  let startedAt = 0;
+  const SILENCE_MS = 1500;
+  const GIVE_UP_MS = 12000;
+
+  const cleanup = () => {
+    if (timer) clearTimeout(timer);
+    cancelAnimationFrame(raf);
+    stream?.getTracks().forEach((t) => t.stop());
+    void ctx?.close().catch(() => {});
+  };
+  const finish = async () => {
+    if (stopped) return;
+    stopped = true;
+    const rate = ctx?.sampleRate ?? 48000;
+    cleanup();
+    if (chunks.length === 0 || !heard) {
+      onError("empty-heard");
+      return;
+    }
+    try {
+      const { monoFramesToWav16k } = await import("./wav");
+      onBlob(monoFramesToWav16k(chunks, rate), Date.now() - startedAt);
+    } catch {
+      onError("transcribe-fail");
+    }
+  };
+
+  navigator.mediaDevices
+    .getUserMedia(micConstraints(h.deviceId ?? undefined))
+    .then(async (s) => {
+      if (stopped) {
+        s.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream = s;
+      startedAt = Date.now();
+      const Ctor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) {
+        // No WebAudio: bounded plain recording instead of an early cutoff.
+        setTimeout(() => finish(), GIVE_UP_MS);
+        return;
+      }
+      ctx = new Ctor();
+      const src = ctx.createMediaStreamSource(s);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      src.connect(analyser);
+      // ScriptProcessor is deprecated but universal (Anvaya ships it in
+      // production); 4096-sample mono frames match their pipeline.
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      src.connect(proc);
+      proc.connect(ctx.destination);
+      proc.onaudioprocess = (e) => {
+        if (stopped) return;
+        chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+        // Never play the mic back out (feedback/echo guard).
+        e.outputBuffer.getChannelData(0).fill(0);
+      };
+      const floor = 0.008;
+      const tick = () => {
+        if (stopped) return;
+        analyser.getFloatTimeDomainData(analyserBuf);
+        let sum = 0;
+        for (let i = 0; i < analyserBuf.length; i++) sum += analyserBuf[i] * analyserBuf[i];
+        const rms = Math.sqrt(sum / analyserBuf.length);
+        // Speech opens the segment; 1.5 s of quiet after speech ends it.
+        // Silence before the first word never ends anything.
+        if (rms > Math.max(floor * 3, 0.015)) {
+          heard = true;
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => finish(), SILENCE_MS);
+        }
+        raf = requestAnimationFrame(tick);
+      };
+      // Give up on pure silence instead of hanging forever.
+      setTimeout(() => {
+        if (!heard) finish();
+      }, GIVE_UP_MS);
+      tick();
+    })
+    .catch(() => onError("mic-denied"));
+
+  return () => {
+    if (!stopped) finish();
+    stopped = true;
+  };
+}
+
 /**
  * Live mic level meter (0..1) while the browser recognizer runs.
  * Lets the user SEE audio arriving — a flat line means the wrong input

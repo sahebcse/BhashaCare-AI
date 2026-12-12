@@ -39,9 +39,9 @@ export async function POST(req: Request) {
   } catch (e) {
     if (e instanceof SarvamError || e instanceof WisprError) {
       const status = e.code === "not-configured" ? 503 : e.code === "unauthorized" ? 502 : 400;
-      // Server log (code + message only, never audio) so the demo laptop's
-      // terminal shows WHY a mic tap failed (quota? bad audio? upstream?).
-      console.error(`[stt:${flags.stt}] ${e.code}: ${e.message}`);
+      // Server log (code + mime + size only, never audio): pinpoints bad-key
+      // vs bad-audio vs upstream without touching PII.
+      console.error(`[stt:${flags.stt}] ${e.code}: ${e.message} (${file.type || "unknown-type"}, ${buf.length}b)`);
       return NextResponse.json({ error: e.message, code: e.code }, { status });
     }
     console.error(`[stt:${flags.stt}] unexpected transcription failure`);

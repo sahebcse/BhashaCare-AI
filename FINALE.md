@@ -14,7 +14,7 @@ Legend: ✅ Live now · 🟡 Partial (works, finishing in sprint) · ❌ Pending
 ### Patient (Meena Devi · `patient@demo.in`)
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 1 | Voice symptom intake (mic → transcript → symptom card) | ✅ | Browser SR → Sarvam (keyed) → on-device Whisper fallback; never dead-ends |
+| 1 | Voice symptom intake (mic → transcript → symptom card) | ✅ | Browser SR → Sarvam (16 kHz mono WAV, Anvaya-identical bytes) → on-device Whisper fallback; never dead-ends |
 | 2 | Spoken follow-up + voice confirm ("haan / nahi") | ✅ | TTS question, voice-gated case creation |
 | 3 | Case tracking (queued → done) | ✅ | Server-enforced: patients see only their own cases |
 | 4 | Audio prescription playback in own language | ✅ | Browser TTS keyless; **Sarvam bulbul natural voice when keyed** (new) |
@@ -150,7 +150,7 @@ Status: ✅ handled (mechanism given) · 🟡 partial (what exists → sprint fi
 
 **P1 · Voice symptom intake**
 - Depth: "Where does Hindi understanding live — your code or an API?" → ✅ `lib/parse-hinglish.ts`: 17 symptoms, duration phrases, severity, negation guard; `/api/parse` serves it; Sarvam/LLM only enrich. Offline-capable core.
-- Reliability: "No internet, no keys — does the mic do anything?" → ✅ Engines cascade Sarvam → browser → on-device Whisper → typed box. Keyless QA boots green; service-down auto-falls back with an on-device badge.
+- Reliability: "No internet, no keys — does the mic do anything?" → ✅ Engines cascade Sarvam → browser → on-device Whisper → typed box. Upload is 16 kHz mono WAV (Anvaya-identical), so Sarvam gets the same bytes on every machine. Keyless QA boots green; service-down auto-falls back with an on-device badge.
 - Voice-first: "Can a non-literate elder finish without touching text?" → ✅ Mic → spoken follow-up → voice "haan" confirm creates the case. Typing exists, never required.
 - User-fit: "Why wouldn't she just tell the ASHA worker?" → ✅ She can (proxy intake); the point is independence at 2 AM or when ASHA is in another village.
 - Risk: "It mishears 'bukhar'?" → ✅ Confidence <0.7 re-prompts aloud; negation ("bukhar nahi") never files; no case without explicit confirm.
