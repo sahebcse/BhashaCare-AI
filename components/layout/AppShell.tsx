@@ -6,14 +6,16 @@ import { MockUserBar, useMockUser } from "./MockUserBar";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { Toaster } from "@/components/ui/Toaster";
 import { useI18n } from "@/components/i18n/LanguageContext";
-import { canAccessDoctor, canAccessFamily, canAccessAsha } from "@/lib/mock-users";
+import { canAccessDoctor, showCallsNav, showFamilyNav, showAshaNav } from "@/lib/mock-users";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { tr } = useI18n();
   const { user } = useMockUser();
   const showDoctor = canAccessDoctor(user);
-  const showFamily = canAccessFamily(user);
-  const showAsha = canAccessAsha(user);
+  // Each role sees only its own doors (page/API guards unchanged).
+  const showCalls = showCallsNav(user);
+  const showFamily = showFamilyNav(user);
+  const showAsha = showAshaNav(user);
   return (
     <div className="flex min-h-full flex-col bg-teal-50/50">
       <header className="border-b border-teal-100 bg-white">
@@ -51,7 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {tr("nav.reminders")}
               </Link>
             )}
-            {user && (user.role === "PATIENT" || showDoctor) && (
+            {showCalls && (
               <Link href="/calls" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
                 {tr("nav.calls")}
               </Link>

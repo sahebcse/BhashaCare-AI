@@ -112,3 +112,31 @@ export function canAccessFamily(user: MockUser | null | undefined): boolean {
 export function canAccessAsha(user: MockUser | null | undefined): boolean {
   return user?.role === "DOCTOR" || user?.role === "HELPER";
 }
+
+/** Home cards shown per role (founder rule: each role sees only its doors).
+ *  Staff never see the symptom mic; patients never see the queue.
+ *  Logged-out visitors get the patient path + the staff entry (via login). */
+export type HomeCardKey = "speak" | "listen" | "queue" | "asha" | "family";
+
+export function homeCardsFor(role: UserRole | undefined): HomeCardKey[] {
+  if (role === "DOCTOR") return ["queue"];
+  if (role === "HELPER") return ["queue", "asha"];
+  if (role === "CAREGIVER") return ["family", "listen"];
+  if (role === "PATIENT") return ["speak", "listen"];
+  return ["speak", "listen", "queue"];
+}
+
+/** Navbar sanitization (founder rule): each role sees only its own doors.
+ *  Page/API access (canAccess*) is deliberately UNCHANGED — deep links and
+ *  the demo script keep working; only the offered options shrink. */
+export function showCallsNav(user: MockUser | null | undefined): boolean {
+  return user?.role === "PATIENT";
+}
+
+export function showFamilyNav(user: MockUser | null | undefined): boolean {
+  return user?.role === "CAREGIVER";
+}
+
+export function showAshaNav(user: MockUser | null | undefined): boolean {
+  return user?.role === "HELPER";
+}

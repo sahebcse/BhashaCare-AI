@@ -12,6 +12,7 @@ import { TranscriptView } from "@/components/voice/TranscriptView";
 import { ConfirmBar } from "@/components/voice/ConfirmBar";
 import { SymptomCard } from "@/components/case/SymptomCard";
 import { useMockUser } from "@/components/layout/MockUserBar";
+import { homeCardsFor, type HomeCardKey } from "@/lib/mock-users";
 import { authHeaders } from "@/lib/mock-auth";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import {
@@ -362,59 +363,67 @@ export default function Home() {
     scrollToConsult(true);
   };
 
-  const boxes = [
-    {
-      key: "speak",
+  // Role-sanitized doors: each role sees only its own cards (mock login
+  // lives in the navbar — never as a card; doctors never see the mic).
+  const CARD_DEFS: Record<
+    HomeCardKey,
+    { icon: string; bg: string; shadow: string; title: string; desc: string }
+  > = {
+    speak: {
       icon: "🎤",
       bg: "bg-pink-100 hover:bg-pink-200",
       shadow: "hover:shadow-pink-300",
       title: tr("box.speakTitle"),
       desc: tr("box.speakDesc"),
     },
-    {
-      key: "listen",
+    listen: {
       icon: "🔊",
       bg: "bg-green-100 hover:bg-green-200",
       shadow: "hover:shadow-green-300",
       title: tr("box.listenTitle"),
       desc: tr("box.listenDesc"),
     },
-    {
-      key: "doctors",
+    queue: {
       icon: "🩺",
       bg: "bg-blue-100 hover:bg-blue-200",
       shadow: "hover:shadow-blue-300",
-      title: tr("box.doctorsTitle"),
-      desc: tr("box.doctorsDesc"),
+      title: tr("box.queueTitle"),
+      desc: tr("box.queueDesc"),
     },
-    {
-      key: "login",
-      icon: "👥",
-      bg: "bg-orange-100 hover:bg-orange-200",
-      shadow: "hover:shadow-orange-300",
-      title: tr("box.loginTitle"),
-      desc: tr("box.loginDesc"),
+    asha: {
+      icon: "📋",
+      bg: "bg-amber-100 hover:bg-amber-200",
+      shadow: "hover:shadow-amber-300",
+      title: tr("box.ashaTitle"),
+      desc: tr("box.ashaDesc"),
     },
-  ];
+    family: {
+      icon: "👪",
+      bg: "bg-purple-100 hover:bg-purple-200",
+      shadow: "hover:shadow-purple-300",
+      title: tr("box.familyTitle"),
+      desc: tr("box.familyDesc"),
+    },
+  };
+  const boxes = homeCardsFor(user?.role).map((key) => ({ key, ...CARD_DEFS[key] }));
 
-  const handleBox = (key: string) => {
+  // Patient-side intake (mic + chat). Staff get the queue door instead —
+  // a doctor dictates prescriptions, never symptoms.
+  const showIntake = !user || user.role === "PATIENT" || user.role === "CAREGIVER";
+
+  const handleBox = (key: HomeCardKey) => {
     if (key === "speak") {
       if (user) scrollToConsult(true);
       else needLogin("/");
     } else if (key === "listen") {
       openMyPrescription();
-    } else if (key === "doctors") {
-      // Role rule: the queue belongs to doctors/helpers. Patients get a
-      // spoken-loud explanation instead of a denial page.
-      if (!user) {
-        needLogin("/doctor");
-      } else if (user.role === "PATIENT") {
-        toast(tr("gate.msg"));
-      } else {
-        router.push("/doctor");
-      }
-    } else {
-      router.push("/login");
+    } else if (key === "queue") {
+      if (!user) needLogin("/doctor");
+      else router.push("/doctor");
+    } else if (key === "asha") {
+      router.push("/asha");
+    } else if (key === "family") {
+      router.push("/family");
     }
   };
 
@@ -460,7 +469,17 @@ export default function Home() {
       </div>
 
       <div ref={consultRef} className="scroll-mt-24" id="consult">
-        {phase === "queued" ? (
+        {!showIntake ? (
+          <Card>
+            <p className="text-xl font-bold text-teal-900" lang={lang}>
+              🩺 {tr("box.queueTitle")}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">{tr("box.queueDesc")}</p>
+            <div className="mt-3">
+              <Button onClick={() => router.push("/doctor")}>{tr("box.queueTitle")}</Button>
+            </div>
+          </Card>
+        ) : phase === "queued" ? (
           <Card>
             <p className="text-xl font-bold text-teal-900" lang={lang}>
               ✓ {tr("home.queuedTitle")}
