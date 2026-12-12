@@ -140,7 +140,9 @@ export interface LocalTranscript {
   lang: string;
 }
 
-/** Transcribe raw PCM with the on-device model (downloads on first call). */
+/** Transcribe raw PCM with the on-device model (downloads on first call).
+ *  Tries the requested language first, then unconstrained auto-detect:
+ *  a wrong forced language is the top cause of empty transcripts. */
 export async function transcribePcm(
   pcm16k: Float32Array,
   lang: string
@@ -148,10 +150,19 @@ export async function transcribePcm(
   const ok = await preloadWhisperModel();
   if (!ok || !pipePromise) throw new Error("model-unavailable");
   const pipe = await pipePromise;
-  const out = await pipe(pcm16k, {
-    language: whisperLangName(lang),
-    task: "transcribe",
-  });
+  // Attempt 1: constrain to the speaker's language (best accuracy).
+  try {
+    const out = await pipe(pcm16k, {
+      language: whisperLangName(lang),
+      task: "transcribe",
+    });
+    const text = String(out?.text ?? "").trim();
+    if (text) return { text, lang: mapWhisperLang(out?.language, lang) };
+  } catch {
+    /* fall through to auto-detect */
+  }
+  // Attempt 2: let Whisper detect the language itself.
+  const out = await pipe(pcm16k, { task: "transcribe" });
   const text = String(out?.text ?? "").trim();
   if (!text) throw new Error("empty-transcript");
   return { text, lang: mapWhisperLang(out?.language, lang) };
