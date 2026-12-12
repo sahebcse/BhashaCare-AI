@@ -4,10 +4,14 @@ import { getDb } from "@/lib/db";
 import { prescribeRequestSchema } from "@/lib/validators";
 import { getCaller, isStaff } from "@/lib/api-auth";
 import { parsePrescription, buildInstructionsHi } from "@/lib/parse-hinglish";
+import { validateRxDraft } from "@/lib/rx-validate";
 
 /**
  * POST {caseId, transcript, lang} → structured Rx, saved to case.
  * Missing dose/days are FLAGGED (needsConfirm), never invented (plan.md §7-Phase 2).
+ * Finale gate: code-side validation (unknown drug / dose range / days range)
+ * marks items for clarification and returns blocked:true — the doctor must
+ * explicitly confirm flagged items before closing (two-tap confirm in UI).
  * Role rule: only doctors/helpers may dictate prescriptions.
  */
 export async function POST(req: Request) {
@@ -38,18 +42,19 @@ export async function POST(req: Request) {
   if (items.length === 0) {
     return NextResponse.json({ error: "no medicines heard" }, { status: 400 });
   }
-  const instructionsHi = buildInstructionsHi(items);
+  const { items: validated, blocked } = validateRxDraft(items);
+  const instructionsHi = buildInstructionsHi(validated);
   const id = `rx-${randomUUID().slice(0, 8)}`;
   db.prepare(
     `INSERT INTO prescriptions (id, caseId, items, instructionsHi, needsKey)
      VALUES (?, ?, ?, ?, 0)
      ON CONFLICT(caseId) DO UPDATE SET items=excluded.items, instructionsHi=excluded.instructionsHi`
-  ).run(id, caseId, JSON.stringify(items), instructionsHi);
+  ).run(id, caseId, JSON.stringify(validated), instructionsHi);
   const row = db
     .prepare("SELECT * FROM prescriptions WHERE caseId = ?")
     .get(caseId) as Record<string, unknown>;
   return NextResponse.json(
-    { ...row, items: JSON.parse((row.items as string) || "[]") },
+    { ...row, items: JSON.parse((row.items as string) || "[]"), blocked },
     { status: 201 }
   );
 }

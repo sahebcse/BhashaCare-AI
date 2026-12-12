@@ -9,6 +9,7 @@ import { useMockUser } from "@/components/layout/MockUserBar";
 import { authHeaders } from "@/lib/mock-auth";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { canAccessAsha } from "@/lib/mock-users";
+import { startListeningAuto as startListening, stopSpeaking } from "@/lib/voice";
 
 interface Stats {
   queue: number;
@@ -30,6 +31,7 @@ export default function AshaPage() {
   const [pat, setPat] = useState("u-meena");
   const [msg, setMsg] = useState("");
   const [msgPat, setMsgPat] = useState("u-meena");
+  const [msgListening, setMsgListening] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/asha", { headers: authHeaders() });
@@ -203,12 +205,40 @@ export default function AshaPage() {
               <option value="u-ramesh">Ramesh Yadav</option>
               <option value="u-lakshmi">Lakshmi Devi</option>
             </select>
-            <input
-              value={msg}
-              onChange={(e) => setMsg(e.target.value)}
-              placeholder={tr("asha.msgPh")}
-              className="min-h-[48px] rounded-xl border border-slate-300 px-3"
-            />
+            <div className="flex gap-2">
+              <input
+                value={msg}
+                onChange={(e) => setMsg(e.target.value)}
+                placeholder={tr("asha.msgPh")}
+                className="min-h-[48px] flex-1 rounded-xl border border-slate-300 px-3"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (msgListening) return;
+                  stopSpeaking();
+                  setMsgListening(true);
+                  const stop = startListening({
+                    lang: user?.lang ?? "hi",
+                    onFinal: (t) => {
+                      setMsg(t);
+                      setMsgListening(false);
+                    },
+                    onError: () => setMsgListening(false),
+                  });
+                  setTimeout(() => {
+                    stop();
+                    setMsgListening(false);
+                  }, 10000);
+                }}
+                aria-label={tr("home.speakBtn")}
+                className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl text-xl text-white ${
+                  msgListening ? "animate-pulse bg-red-600" : "bg-teal-700 hover:bg-teal-800"
+                }`}
+              >
+                🎤
+              </button>
+            </div>
             <Button onClick={sendMsg} disabled={!msg.trim()} variant="secondary">
               {tr("asha.sendMsg")}
             </Button>

@@ -21,7 +21,7 @@ Legend: ✅ Live now · 🟡 Partial (works, finishing in sprint) · ❌ Pending
 | 5 | Translation console (patient side + replay + flip view) | ✅ | Face-to-face exam mode |
 | 6 | Care calls (ring in, speak check-ins, red-flag safety line) | ✅ | Deterministic script; "call 108" + family alert on red flags |
 | 7 | My Prescriptions shortcut (last case) | ✅ | One tap from home |
-| 8 | Medicine reminders + dose clock | 🟡 | API + 14-day history live; **tap-to-ack "le li" screen = sprint task** |
+| 8 | Medicine reminders + dose clock | ✅ | Tap + voice ack per slot ("le li / nahi li / baad mein"); stock + family alerts follow |
 | 9 | Consent vault (grant / revoke / who-viewed audit) | ✅ | Patient-owned; caregivers go dark on revoke |
 | 10 | QR clinic entry (zero-install, speak-to-switch language) | ✅ | Waiting-room QR → guided entry |
 | + | 6-language UI (en/hi/bn/mr/te/ta), offline dictionaries | ✅ | Every string switches; TTS follows |
@@ -32,7 +32,7 @@ Legend: ✅ Live now · 🟡 Partial (works, finishing in sprint) · ❌ Pending
 | 1 | Severity-triaged queue + all/mine/unassigned filters | ✅ | Live counts, refresh-proof |
 | 2 | Voice-to-prescription dictation | ✅ | Mic or typed; Hinglish dosage parser |
 | 3 | Structured Rx card (dose / frequency / days) | ✅ | Never invents a dose |
-| 4 | Rx validation gate (unknown drug / missing dose → clarify) | 🟡 | lib + 14 tests live; **wiring into `/api/prescribe` = sprint task** |
+| 4 | Rx validation gate (unknown drug / missing dose → clarify) | ✅ | Wired into `/api/prescribe` (`blocked` flag); two-tap doctor confirm on flagged items |
 | 5 | Clinical-note editor (English OPD summary) | ✅ | Saved per case, printable |
 | 6 | Case assignment / transfer among doctors + helpers | ✅ | Server-validated roles |
 | 7 | Translation console (doctor side + both-way replay) | ✅ | |
@@ -87,8 +87,8 @@ Special awards in reach: **Best Use of Voice** (on-device + bulbul playback), **
 
 | Hour | Task | Rubric |
 |---|---|---|
-| 0–1 | Wire Rx validation into `/api/prescribe` (blocked flag, clarify loop) | Depth 50% |
-| 1–2 | Patient reminders + tap/voice dose-ack screen; voice slot-booking | Depth + Voice-first |
+| 0–1 | ✅ DONE — Rx validation wired (`blocked` + two-tap confirm) | Depth 50% |
+| 1–2 | ✅ DONE — patient reminders + tap/voice dose-ack screen | Depth + Voice-first |
 | 2–3 | Sarvam live-key rehearsal (STT + bulbul), fallback drill (keys out, Wi-Fi off) | Reliability 20% |
 | 3–4 | Mentor feedback fixes (reserve — do NOT start new features) | Reliability |
 | 4–5 | Deck touch-up, demo dry-run ×2, seed reset, hotspot backup | Jury 25%×4 |
@@ -197,7 +197,7 @@ Status: ✅ handled (mechanism given) · 🟡 partial (what exists → sprint fi
 **P8 · Medicine reminders + dose clock**
 - Depth: "Where do reminders live?" → ✅ `reminders` + `dose_log` tables; seeded demo plans; staff wizard creates them; 14-day history feeds charts.
 - Reliability: "Real scheduled calls at 8 AM?" → 🟡 Schedule evaluated on poll (no cron) in demo; real telephony dial-out behind `TELEPHONY_API_KEY` flag. For the finale demo, simulated calls + retry rules (+15/+30, 3-miss alert).
-- Voice-first: "How does she ack by voice?" → 🟡 `PATCH /api/reminders/[id]` (taken/missed/snoozed) is live + tested; **patient tap/voice ack screen = sprint task (hour 1–2)**; call turns already ack by voice.
+- Voice-first: "How does she ack by voice?" → ✅ `/reminders` mic per slot → engine intents (taken/missed/snoozed); unclear shows heard text for tap confirm.
 - User-fit: "Illiterate + 3 medicines — does a list help?" → ✅ Per-medicine voice check by name + appearance + strip-marking setup; stock countdown ("3 days left · low stock!").
 - Risk: "'Taken' means swallowed?" → ✅ Honest rule surfaced in UI copy: recorded *as said*, silence never counts as taken; stock decrement is indicative, validated at clinic.
 
@@ -233,7 +233,7 @@ Status: ✅ handled (mechanism given) · 🟡 partial (what exists → sprint fi
 
 **D3 · Structured Rx card**
 - Depth: "Schema?" → ✅ `prescriptions.items[{name, dose, freqHi/freqEn, days, needsConfirm}]`; per-language dosage sentences.
-- Reliability: "Partial dictation?" → ✅ Flagged fields render inline; approve gate blocks issue while flagged (after sprint wiring; today the flag shows, gate is the sprint delta).
+- Reliability: "Partial dictation?" → ✅ Flagged items render with reasons; close requires a second explicit confirm tap on blocked Rxs ("Confirm flagged & close").
 - Voice-first: "Hear it back before issuing?" → ✅ Doctor can replay the card via the same Listen path patients use.
 - User-fit: "Why structure, not free text?" → ✅ Structure drives audio playback, adherence charts, and stock math; free text can't.
 - Risk: "30-day antibiotics typo?" → ✅ Days bounded (1–30) in validation; out-of-range → clarify, never save.
@@ -359,4 +359,4 @@ Status: ✅ handled (mechanism given) · 🟡 partial (what exists → sprint fi
 - User-fit: "ASHA's role in it?" → ✅ Sees urgent list, visits/calls the household, coordinates clinic/NGO on foot.
 - Risk: "GPS + NGO auto-dispatch?" → ❌ Not built — in-app escalation is the demo boundary; auto-dispatch is Round-3 (stated on risks slide; judges reward the honesty).
 
-Sprint impact: no changes to §3 — the only 🟡→✅ conversions needed are the two already scheduled (Rx-gate wiring hr 0–1, patient dose-ack hr 1–2); everything else marked sprint-stretch is optional buffer work.
+Sprint impact: P0-1 (Rx gate) and P0-2 (dose-ack screen) already landed — §3 hours 0–2 are banked for mentor feedback and the voice-binding bundle; everything else marked sprint-stretch is optional buffer work.

@@ -46,6 +46,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {tr("nav.records")}
               </Link>
             )}
+            {user?.role === "PATIENT" && (
+              <Link href="/reminders" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
+                {tr("nav.reminders")}
+              </Link>
+            )}
             {user && (user.role === "PATIENT" || showDoctor) && (
               <Link href="/calls" className="rounded-lg px-3 py-2 text-teal-800 hover:bg-teal-50">
                 {tr("nav.calls")}

@@ -14,7 +14,7 @@ import { useMockUser } from "@/components/layout/MockUserBar";
 import { authHeaders } from "@/lib/mock-auth";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { canAccessDoctor } from "@/lib/mock-users";
-import { startListeningAuto as startListening, stopSpeaking } from "@/lib/voice";
+import { startListeningAuto as startListening, stopSpeaking, detectConfirm } from "@/lib/voice";
 import { toast } from "@/lib/toast";
 import { followUpText } from "@/lib/i18n";
 import { followUpKeyFor, type DoseItem } from "@/lib/parse-hinglish";
@@ -33,7 +33,7 @@ interface QueueCase {
   assigneeName?: string | null;
 }
 
-type QFilter = "all" | "mine" | "unassigned";
+type QFilter = "all" | "mine" | "unassigned" | "urgent";
 
 const TONE = { LOW: "good", MEDIUM: "warn", HIGH: "bad" } as const;
 
@@ -48,7 +48,12 @@ export default function DoctorPage() {
   const [interim, setInterim] = useState("");
   const [dictation, setDictation] = useState("");
   const [typed, setTyped] = useState("");
-  const [rx, setRx] = useState<{ items: DoseItem[]; instructionsHi: string } | null>(null);
+  const [rx, setRx] = useState<{
+    items: DoseItem[];
+    instructionsHi: string;
+    blocked: boolean;
+  } | null>(null);
+  const [confirmArmed, setConfirmArmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -121,7 +126,9 @@ export default function DoctorPage() {
       ? queue.filter((c) => c.assigneeId === user?.id)
       : filter === "unassigned"
         ? queue.filter((c) => !c.assigneeId)
-        : queue;
+        : filter === "urgent"
+          ? queue.filter((c) => c.severity === "HIGH")
+          : queue;
 
   const dictate = () => {
     stopRef.current?.();
@@ -159,8 +166,9 @@ export default function DoctorPage() {
       });
       if (!res.ok) throw new Error("prescribe failed");
       const data = await res.json();
-      setRx({ items: data.items, instructionsHi: data.instructionsHi });
-      toast(tr("doctor.rxSaved"));
+      setRx({ items: data.items, instructionsHi: data.instructionsHi, blocked: data.blocked === true });
+      setConfirmArmed(false);
+      toast(tr(data.blocked === true ? "rx.blocked" : "doctor.rxSaved"));
     } catch {
       setError(tr("doctor.dictateFail"));
     } finally {
@@ -170,6 +178,12 @@ export default function DoctorPage() {
 
   const markDone = async () => {
     if (!selected) return;
+    // Validation gate: flagged Rx needs an explicit second tap to close.
+    if (rx?.blocked && !confirmArmed) {
+      setConfirmArmed(true);
+      toast(tr("rx.blocked"));
+      return;
+    }
     setBusy(true);
     await fetch(`/api/cases/${selected.id}`, {
       method: "PATCH",
@@ -194,7 +208,7 @@ export default function DoctorPage() {
           </Badge>
         </h1>
         <div className="flex gap-1" role="tablist" aria-label={tr("assign.label")}>
-          {(["all", "mine", "unassigned"] as QFilter[]).map((f) => (
+          {(["all", "mine", "unassigned", "urgent"] as QFilter[]).map((f) => (
             <button
               key={f}
               type="button"
@@ -209,6 +223,29 @@ export default function DoctorPage() {
           <Button variant="ghost" onClick={() => void load()}>
             {tr("doctor.refresh")}
           </Button>
+          <button
+            type="button"
+            onClick={() => {
+              stopSpeaking();
+              const stop = startListening({
+                lang: user?.lang ?? lang,
+                uiLang: lang,
+                onFinal: (text) => {
+                  const t = text.toLowerCase();
+                  if (/urgent|gambhir|turant|serious|critical/.test(t)) setFilter("urgent");
+                  else if (/unassign|bina|khali|without/.test(t)) setFilter("unassigned");
+                  else if (/sab|all|saare/.test(t)) setFilter("all");
+                  else if (/mer|my|mine|mera/.test(t)) setFilter("mine");
+                },
+              });
+              setTimeout(stop, 6000);
+            }}
+            aria-label={tr("home.speakBtn")}
+            title={tr("home.speakBtn")}
+            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg bg-teal-50 text-lg text-teal-800 hover:bg-teal-100"
+          >
+            🎤
+          </button>
         </div>
       </div>
 
@@ -328,10 +365,47 @@ export default function DoctorPage() {
 
           {rx && (
             <div className="mt-3 flex flex-col gap-3">
+              {rx.blocked && (
+                <div className="rounded-xl border-2 border-amber-500 bg-amber-50 p-3" role="alert">
+                  <p className="font-bold text-amber-900">{tr("rx.blocked")}</p>
+                  <ul className="mt-1 text-sm text-amber-800">
+                    {(rx.items as unknown as { name: string; confirmReason: string | null }[])
+                      .filter((it) => it.confirmReason)
+                      .map((it, i) => (
+                        <li key={i}>
+                          {it.name} — {tr(`rx.reason.${it.confirmReason}`)}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
               <RxCard items={rx.items} />
-              <Button onClick={markDone} disabled={busy}>
-                {tr("doctor.markDone")}
-              </Button>
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <Button onClick={markDone} disabled={busy}>
+                    {rx.blocked && !confirmArmed ? tr("doctor.confirmClose") : tr("doctor.markDone")}
+                  </Button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    const stop = startListening({
+                      lang: user?.lang ?? lang,
+                      uiLang: lang,
+                      onFinal: (text) => {
+                        if (detectConfirm(text) === "yes") void markDone();
+                      },
+                    });
+                    setTimeout(stop, 6000);
+                  }}
+                  aria-label={tr("home.speakBtn")}
+                  title={tr("doctor.markDone")}
+                  className="flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl bg-teal-50 text-xl text-teal-800 hover:bg-teal-100"
+                >
+                  🎤
+                </button>
+              </div>
             </div>
           )}
         </Card>

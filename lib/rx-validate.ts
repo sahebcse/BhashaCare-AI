@@ -43,10 +43,10 @@ export function validateRxItem(item: RxDraftItem): ValidatedItem {
   return { ...item, needsConfirm: false, confirmReason: null };
 }
 
-export function validateRxDraft(items: RxDraftItem[]): {
-  items: ValidatedItem[];
+export function validateRxDraft<T extends RxDraftItem>(items: T[]): {
+  items: (T & { needsConfirm: boolean; confirmReason: string | null })[];
   blocked: boolean;
 } {
-  const out = items.map(validateRxItem);
+  const out = items.map((it) => ({ ...it, ...validateRxItem(it) }));
   return { items: out, blocked: out.some((i) => i.needsConfirm) };
 }

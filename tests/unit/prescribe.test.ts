@@ -102,6 +102,38 @@ describe("POST /api/prescribe (plan.md §7-Phase 2, ≥10 incl. engine)", () => 
   });
 });
 
+describe("validation gate (finale: code decides, doctor confirms)", () => {
+  let caseId: string;
+  beforeEach(() => {
+    caseId = freshDb();
+  });
+
+  it("blocked:false for a complete known prescription", async () => {
+    const res = await POST(req({ caseId, transcript: "Paracetamol 650 subah shaam 3 din" }));
+    expect(res.status).toBe(201);
+    const data = await res.json();
+    expect(data.blocked).toBe(false);
+    expect(data.items[0].needsConfirm).toBe(false);
+  });
+
+  it("blocked:true + unknown-drug reason for a mystery medicine", async () => {
+    const res = await POST(req({ caseId, transcript: "Mysterycure 650 subah shaam 3 din" }));
+    expect(res.status).toBe(201);
+    const data = await res.json();
+    expect(data.blocked).toBe(true);
+    expect(data.items[0].confirmReason).toBe("unknown-drug");
+  });
+
+  it("blocked:true + missing-dose reason when dose can't be heard", async () => {
+    const res = await POST(req({ caseId, transcript: "Dolo subah shaam 3 din" }));
+    const data = await res.json();
+    expect(data.blocked).toBe(true);
+    expect(data.items.map((i: { confirmReason: string | null }) => i.confirmReason)).toContain(
+      "missing-dose"
+    );
+  });
+});
+
 describe("buildInstructionsHi", () => {
   it("renders dose + freq + days sentence", () => {
     const s = buildInstructionsHi([

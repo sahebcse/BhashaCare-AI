@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { MicButton } from "@/components/voice/MicButton";
+import { ListenButton } from "@/components/voice/ListenButton";
 import { TranscriptView } from "@/components/voice/TranscriptView";
 import { ConfirmBar } from "@/components/voice/ConfirmBar";
 import { SymptomCard } from "@/components/case/SymptomCard";
@@ -29,6 +30,10 @@ import { toast } from "@/lib/toast";
 type Phase = "idle" | "listening" | "parsing" | "reviewing" | "saving" | "queued";
 
 const LAST_CASE_KEY = "bhasha-last-case";
+
+/** "meri dawai sunao" → jump to the last prescription (voice shortcut). */
+const LISTEN_RX_RE =
+  /(dawai|dava|medicine|prescription|nuskha|marundhu|mandhu|oushadh).*(suna|sunao|listen|play|speak|bolo)|suna.*(dawai|dava)/i;
 
 /**
  * Homepage — Sugam-style hero + 4 benefit boxes, then the voice flow.
@@ -67,6 +72,23 @@ export default function Home() {
     setPhase("parsing");
     setError(null);
     try {
+      // Voice shortcut first: "meri dawai sunao" skips triage, plays last Rx.
+      if (LISTEN_RX_RE.test(transcript)) {
+        let last: string | null = null;
+        try {
+          last = window.localStorage.getItem(LAST_CASE_KEY);
+        } catch {
+          /* ignore */
+        }
+        if (last) {
+          router.push(`/case/${last}`);
+          return;
+        }
+        setPhase("idle");
+        setError(tr("home.noRx"));
+        speak(tr("home.noRx"), lang);
+        return;
+      }
       const res = await fetch("/api/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -310,6 +332,11 @@ export default function Home() {
                 </Button>
               )}
             </div>
+            {caseId && (
+              <div className="mt-3">
+                <ListenButton text={`${tr("home.queuedTitle")} ${caseId}`} lang={lang} />
+              </div>
+            )}
           </Card>
         ) : (
           <>

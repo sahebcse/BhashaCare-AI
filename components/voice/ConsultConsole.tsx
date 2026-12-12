@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useI18n } from "@/components/i18n/LanguageContext";
 import { authHeaders } from "@/lib/mock-auth";
-import { speak, stopSpeaking } from "@/lib/voice";
+import { speak, stopSpeaking, startListeningAuto as startListening } from "@/lib/voice";
 import { speechLang } from "@/lib/i18n";
 
 interface Note {
@@ -40,6 +40,7 @@ export function ConsultConsole({
   const [draftLang, setDraftLang] = useState("");
   const [saved, setSaved] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [dictating, setDictating] = useState(false);
 
   useEffect(() => {
     let off = false;
@@ -147,6 +148,30 @@ export function ConsultConsole({
                   className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-slate-800"
                 />
               </label>
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    if (dictating) return;
+                    setDictating(true);
+                    const stop = startListening({
+                      lang: "en",
+                      uiLang: "en",
+                      onFinal: (t) => {
+                        setDraftEn((d) => (d ? `${d} ${t}` : t));
+                        setDictating(false);
+                      },
+                      onError: () => setDictating(false),
+                    });
+                    setTimeout(() => {
+                      stop();
+                      setDictating(false);
+                    }, 12000);
+                  }}
+                >
+                  🎤 {dictating ? tr("home.listening") : tr("doctor.dictate")}
+                </Button>
+              </div>
               <label className="text-sm font-bold text-slate-700">
                 {tr("console.summaryLang")}
                 <textarea
