@@ -404,7 +404,7 @@ export function detectConfirm(text: string): "yes" | "no" | null {
 export function startListeningWispr(h: ListenHandlers): () => void {
   const ui = h.uiLang ?? h.lang ?? "hi";
   if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-    h.onError?.(listenErrorText(ui, "unsupported"));
+    h.onError?.(listenErrorText(ui, "unsupported"), "unsupported");
     return () => {};
   }
   let stopped = false;
@@ -413,8 +413,11 @@ export function startListeningWispr(h: ListenHandlers): () => void {
   let analyser: AnalyserNode | null = null;
   let raf = 0;
   let silenceTimer: ReturnType<typeof setTimeout> | null = null;
+  let heard = false;
   const chunks: BlobPart[] = [];
   const silenceMs = h.silenceMs ?? 1500;
+  // Give up after this long with zero speech (tap-and-walk-away safety).
+  const GIVE_UP_MS = 12000;
 
   const cleanup = () => {
     if (silenceTimer) clearTimeout(silenceTimer);
@@ -432,7 +435,7 @@ export function startListeningWispr(h: ListenHandlers): () => void {
     stopped = true;
     cleanup();
     if (chunks.length === 0) {
-      h.onError?.(listenErrorText(ui, "empty-heard"));
+      h.onError?.(listenErrorText(ui, "empty-heard"), "empty-heard");
       return;
     }
     const blob = new Blob(chunks, { type: rec?.mimeType || "audio/webm" });
@@ -444,13 +447,14 @@ export function startListeningWispr(h: ListenHandlers): () => void {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.transcript) {
         h.onError?.(
-          listenErrorText(ui, res.status === 503 ? "key-not-set" : "transcribe-fail")
+          listenErrorText(ui, res.status === 503 ? "key-not-set" : "transcribe-fail"),
+          res.status === 503 ? "key-not-set" : "transcribe-fail"
         );
         return;
       }
       h.onFinal?.(String(data.transcript), typeof data.confidence === "number" ? data.confidence : 0.85);
     } catch {
-      h.onError?.(listenErrorText(ui, "net-fail"));
+      h.onError?.(listenErrorText(ui, "net-fail"), "net-fail");
     }
   };
 
@@ -481,7 +485,9 @@ export function startListeningWispr(h: ListenHandlers): () => void {
       // Energy-based VAD mirrors the browser path's silence rule.
       const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) {
-        armSilence();
+        // No analyser: can't VAD, so record a bounded clip instead of
+        // cutting off after 1.5 s of assumed silence.
+        setTimeout(() => void finish(), GIVE_UP_MS);
         return;
       }
       const ctx = new Ctx();
@@ -501,14 +507,23 @@ export function startListeningWispr(h: ListenHandlers): () => void {
           const v = (buf[i] - 128) / 128;
           energy += v * v;
         }
-        if (energy / buf.length > 0.002) armSilence();
+        // Only the countdown starts AFTER first speech: tapping the mic and
+        // thinking for a moment must not kill the session with an empty clip.
+        if (energy / buf.length > 0.002) {
+          heard = true;
+          armSilence();
+        }
         raf = requestAnimationFrame(tick);
       };
-      armSilence();
+      // Give-up timer: silence from the very first second ends the session
+      // as "nothing recorded" instead of hanging forever.
+      setTimeout(() => {
+        if (!heard) void finish();
+      }, GIVE_UP_MS);
       tick();
     })
     .catch(() => {
-      h.onError?.(listenErrorText(ui, "mic-denied"));
+      h.onError?.(listenErrorText(ui, "mic-denied"), "mic-denied");
     });
 
   return () => {
@@ -645,9 +660,11 @@ export function startListeningLocal(h: ListenHandlers): () => void {
   let analyser: AnalyserNode | null = null;
   let raf = 0;
   let silenceTimer: ReturnType<typeof setTimeout> | null = null;
-  let startedAt = 0;
+  let heard = false;
   const chunks: BlobPart[] = [];
   const silenceMs = h.silenceMs ?? 1500;
+  // Give up after this long with zero speech (tap-and-walk-away safety).
+  const GIVE_UP_MS = 12000;
 
   const cleanup = () => {
     if (silenceTimer) clearTimeout(silenceTimer);
@@ -697,7 +714,6 @@ export function startListeningLocal(h: ListenHandlers): () => void {
         return;
       }
       stream = s;
-      startedAt = Date.now();
       const mime = ["audio/webm", "audio/mp4"].find(
         (m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)
       );
@@ -713,7 +729,9 @@ export function startListeningLocal(h: ListenHandlers): () => void {
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) {
-        armSilence();
+        // No analyser: can't VAD, so record a bounded clip instead of
+        // cutting off after 1.5 s of assumed silence.
+        setTimeout(() => void finish(), GIVE_UP_MS);
         return;
       }
       const ctx = new Ctx();
@@ -727,21 +745,25 @@ export function startListeningLocal(h: ListenHandlers): () => void {
           void ctx.close().catch(() => {});
           return;
         }
-        // Don't cut elders off before they start: grace period after mic open.
-        if (Date.now() - startedAt < 2500) {
-          raf = requestAnimationFrame(tick);
-          return;
-        }
         analyser!.getByteTimeDomainData(buf);
         let energy = 0;
         for (let i = 0; i < buf.length; i++) {
           const v = (buf[i] - 128) / 128;
           energy += v * v;
         }
-        if (energy / buf.length > 0.002) armSilence();
+        // Only the countdown starts AFTER first speech: tapping the mic and
+        // thinking for a moment must not kill the session with an empty clip.
+        if (energy / buf.length > 0.002) {
+          heard = true;
+          armSilence();
+        }
         raf = requestAnimationFrame(tick);
       };
-      armSilence();
+      // Give-up timer: silence from the very first second ends the session
+      // as "nothing recorded" instead of hanging forever.
+      setTimeout(() => {
+        if (!heard) void finish();
+      }, GIVE_UP_MS);
       tick();
     })
     .catch(() => {
