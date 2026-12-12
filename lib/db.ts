@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "node:fs";
+import { meenaReports } from "./seed-pdf";
 
 let db: DatabaseSync | null = null;
 
@@ -219,13 +220,13 @@ export function ensureSeed(target?: DatabaseSync): { users: number; cases: numbe
     });
   }
   const insertCase = d.prepare(
-    `INSERT OR IGNORE INTO cases (id, patientId, lang, transcript, symptoms, durationDays, severity, followUpQ, status)
-     VALUES (@id, @patientId, @lang, @transcript, @symptoms, @durationDays, @severity, @followUpQ, @status)`
+    `INSERT OR IGNORE INTO cases (id, patientId, lang, transcript, symptoms, durationDays, severity, followUpQ, status, assigneeId)
+     VALUES (@id, @patientId, @lang, @transcript, @symptoms, @durationDays, @severity, @followUpQ, @status, @assigneeId)`
   );
   for (const c of SEED_CASES) insertCase.run(c);
   const insertRx = d.prepare(
-    `INSERT OR IGNORE INTO prescriptions (id, caseId, items, instructionsHi, instructionsEn, needsKey, doctorName)
-     VALUES (@id, @caseId, @items, @instructionsHi, @instructionsEn, @needsKey, @doctorName)`
+    `INSERT OR IGNORE INTO prescriptions (id, caseId, items, instructionsHi, instructionsEn, needsKey, doctorName, advice)
+     VALUES (@id, @caseId, @items, @instructionsHi, @instructionsEn, @needsKey, @doctorName, @advice)`
   );
   for (const r of SEED_RX) insertRx.run(r);
   // Curate demo seed rows (seed-* only, never user data): the seeded pad
@@ -258,6 +259,20 @@ export function ensureSeed(target?: DatabaseSync): { users: number; cases: numbe
      VALUES (@caseId, @summaryEn, @summaryLang, @severity)`
   );
   for (const n of SEED_NOTES) insertNote.run(n);
+  // Hardcoded past reports for Meena Devi (real openable PDFs, generated).
+  const pdfs = meenaReports();
+  const insertReport = d.prepare(
+    `INSERT OR IGNORE INTO reports (id, patientId, caseId, name, mime, size, data)
+     VALUES (@id, @patientId, @caseId, @name, @mime, @size, @data)`
+  );
+  SEED_REPORTS.forEach((r, i) =>
+    insertReport.run({ ...r, size: pdfs[i].size, data: pdfs[i].data })
+  );
+  const insertMessage = d.prepare(
+    `INSERT OR IGNORE INTO messages (id, patientId, audience, body, channel, status)
+     VALUES (@id, @patientId, @audience, @body, @channel, @status)`
+  );
+  for (const m of SEED_MESSAGES) insertMessage.run(m);
   // A few days of dose history so the family chart has shape on boot.
   const logDose = d.prepare(
     `INSERT INTO dose_log (reminderId, patientId, day, slot, status)
@@ -313,6 +328,7 @@ const SEED_CASES = [
     severity: "MEDIUM",
     followUpQ: "क्या आपको खांसी या सांस लेने में कोई दिक्कत है?",
     status: "queued",
+    assigneeId: null,
   },
   {
     id: "seed-case-2",
@@ -327,6 +343,7 @@ const SEED_CASES = [
     severity: "LOW",
     followUpQ: "क्या बुखार भी है?",
     status: "queued",
+    assigneeId: null,
   },
   {
     id: "seed-case-3",
@@ -341,6 +358,41 @@ const SEED_CASES = [
     severity: "MEDIUM",
     followUpQ: "क्या सीने में दर्द भी है?",
     status: "new",
+    assigneeId: null,
+  },
+  // Hardcoded end-to-end case for Meena Devi (one-go showcase):
+  // case-m03 is closed with a detailed Rx; case-m04 is live in the queue,
+  // unassigned, with a past report attached for the doctor to review.
+  {
+    id: "case-m03",
+    patientId: "u-meena",
+    lang: "hi",
+    transcript: "paanch din se halka bukhar aur gala kharab hai, dawai se aaram nahi mila",
+    symptoms: JSON.stringify([
+      { key: "fever", labelHi: "बुखार", labelEn: "Fever" },
+      { key: "throat", labelHi: "गले में दर्द", labelEn: "Sore throat" },
+    ]),
+    durationDays: 5,
+    severity: "MEDIUM",
+    followUpQ: "क्या खांसी या बलगम भी है?",
+    status: "done",
+    assigneeId: "u-sharma",
+  },
+  {
+    id: "case-m04",
+    patientId: "u-meena",
+    lang: "hi",
+    transcript: "do din se bukhar aur khansi hai, gala mein dard bhi hai",
+    symptoms: JSON.stringify([
+      { key: "fever", labelHi: "बुखार", labelEn: "Fever" },
+      { key: "cough", labelHi: "खांसी", labelEn: "Cough" },
+      { key: "throat", labelHi: "गले में दर्द", labelEn: "Sore throat" },
+    ]),
+    durationDays: 2,
+    severity: "MEDIUM",
+    followUpQ: "क्या और कोई तकलीफ है?",
+    status: "queued",
+    assigneeId: null,
   },
 ] as const;
 
@@ -362,6 +414,7 @@ const SEED_RX = [
     instructionsEn: "One tablet morning and evening after food, for 3 days.",
     needsKey: 0,
     doctorName: "Dr. Sharma",
+    advice: JSON.stringify(["आराम करें और हल्का भोजन लें"]),
   },
   {
     id: "seed-rx-2",
@@ -380,6 +433,50 @@ const SEED_RX = [
     instructionsEn: "One tablet at night, for 5 days.",
     needsKey: 0,
     doctorName: "Dr. Verma",
+    advice: JSON.stringify(["ठंडी चीजों से परहेज करें"]),
+  },
+  // Detailed prescription for the closed showcase case (medicines + advice).
+  {
+    id: "demo-rx-1",
+    caseId: "case-m03",
+    items: JSON.stringify([
+      {
+        name: "Paracetamol 650",
+        dose: "650mg",
+        freqKey: "morning-evening",
+        freqHi: "सुबह-शाम खाने के बाद",
+        freqEn: "Morning and evening after food",
+        days: 5,
+        needsConfirm: false,
+      },
+      {
+        name: "Azithromycin 500",
+        dose: "500mg",
+        freqKey: "night",
+        freqHi: "रात को खाने के बाद",
+        freqEn: "At night after food",
+        days: 3,
+        needsConfirm: false,
+      },
+      {
+        name: "Cetirizine 10",
+        dose: "10mg",
+        freqKey: "morning",
+        freqHi: "सुबह नाश्ते के बाद",
+        freqEn: "In the morning after breakfast",
+        days: 5,
+        needsConfirm: false,
+      },
+    ]),
+    instructionsHi: "Paracetamol 650 सुबह-शाम 5 दिन, Azithromycin 500 रात को 3 दिन, Cetirizine 10 सुबह 5 दिन।",
+    instructionsEn: "Paracetamol 650 morning-evening 5 days, Azithromycin 500 at night 3 days, Cetirizine 10 mornings 5 days.",
+    needsKey: 0,
+    doctorName: "Dr. Sharma",
+    advice: JSON.stringify([
+      "Take complete rest for 3 days",
+      "Drink warm water and eat light food",
+      "Return if fever crosses 102F or breathing gets difficult",
+    ]),
   },
 ] as const;
 
@@ -430,6 +527,22 @@ const SEED_NOTES = [
   },
 ] as const;
 
+const SEED_REPORTS = [
+  { id: "rep-m01", patientId: "u-meena", caseId: "case-m04", name: "CBC-blood-test.pdf", mime: "application/pdf" },
+  { id: "rep-m02", patientId: "u-meena", caseId: null, name: "chest-xray-report.pdf", mime: "application/pdf" },
+] as const;
+
+const SEED_MESSAGES = [
+  {
+    id: "msg-m01",
+    patientId: "u-meena",
+    audience: "staff",
+    body: "ASHA home visit: Meena has 102F fever with cough since 2 days. Collected past reports, escorted to clinic queue.",
+    channel: "inapp",
+    status: "logged",
+  },
+] as const;
+
 /** Test/seed helper — close + forget so a new path can be opened. */
 export function closeDb(): void {
   try {
@@ -451,6 +564,9 @@ export function count(
     | "consent_grants"
     | "dose_log"
     | "audit_log"
+    | "reports"
+    | "clinical_notes"
+    | "medicine_stock"
 ): number {
   const row = getDb()
     .prepare(`SELECT COUNT(*) AS n FROM ${table}`)

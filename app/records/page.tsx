@@ -226,6 +226,11 @@ export default function RecordsPage() {
                     </li>
                   ))}
                 </ul>
+                {(c.prescription?.advice ?? []).length > 0 && (
+                  <p className="mt-1 text-sm text-slate-600">
+                    📋 {(c.prescription?.advice ?? []).join(" · ")}
+                  </p>
+                )}
               </li>
             ))}
         </ul>
