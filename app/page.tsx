@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
@@ -19,6 +19,9 @@ import {
   speak,
   diagnoseVoice,
   listenErrorText,
+  listMicDevices,
+  saveDeviceId,
+  selectedDeviceId,
   type ListenHandlers,
   type VoiceDiag,
 } from "@/lib/voice";
@@ -30,6 +33,15 @@ import { toast } from "@/lib/toast";
 type Phase = "idle" | "listening" | "parsing" | "reviewing" | "saving" | "queued";
 
 const LAST_CASE_KEY = "bhasha-last-case";
+
+/** Refresh the mic list (labels appear once permission is granted). */
+async function refreshMics(setter: (m: MediaDeviceInfo[]) => void) {
+  try {
+    setter(await listMicDevices());
+  } catch {
+    setter([]);
+  }
+}
 
 /** "meri dawai sunao" → jump to the last prescription (voice shortcut). */
 const LISTEN_RX_RE =
@@ -52,6 +64,14 @@ export default function Home() {
   const [caseId, setCaseId] = useState<string | null>(null);
   const [diag, setDiag] = useState<VoiceDiag[] | null>(null);
   const [diagBusy, setDiagBusy] = useState(false);
+  const [micList, setMicList] = useState<MediaDeviceInfo[]>([]);
+  const [micId, setMicId] = useState<string | null>(null);
+
+  // Saved mic choice + device list (labels need a granted permission).
+  useEffect(() => {
+    setMicId(selectedDeviceId());
+    void refreshMics(setMicList);
+  }, []);
   const [engine, setEngine] = useState<string | null>(null);
   const [prePct, setPrePct] = useState<number | null>(null);
   const [preDone, setPreDone] = useState(false);
@@ -499,6 +519,38 @@ export default function Home() {
                         ? `${tr("diag.preloading")} ${prePct}%`
                         : tr("diag.preload")}
                   </Button>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="mic-device" className="text-sm font-bold text-slate-700">
+                    🎙️ {tr("diag.micDevice")}
+                  </label>
+                  <div className="flex gap-2">
+                    <select
+                      id="mic-device"
+                      value={micId ?? ""}
+                      onChange={(e) => {
+                        const v = e.target.value || null;
+                        saveDeviceId(v);
+                        setMicId(v);
+                        void refreshMics(setMicList);
+                      }}
+                      className="min-h-[48px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm"
+                    >
+                      <option value="">{tr("diag.micDefault")}</option>
+                      {micList.map((m, i) => (
+                        <option key={m.deviceId || i} value={m.deviceId}>
+                          {m.label || `${tr("diag.micDevice")} ${i + 1}`}
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      variant="secondary"
+                      onClick={() => void refreshMics(setMicList)}
+                    >
+                      {tr("common.refresh")}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-slate-500">{tr("diag.micChrome")}</p>
                 </div>
               </div>
             </details>

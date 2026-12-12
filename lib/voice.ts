@@ -29,9 +29,8 @@ export function getActiveStt(): Promise<SttMode> {
 export function startListeningAuto(h: ListenHandlers): () => void {
   let cancelled = false;
   let stopInner: (() => void) | null = null;
-  let fellBack = false;
   let cur: "browser" | "server" | "on-device" | null = null;
-  const FALLBACK_KINDS = new Set(["service-down", "unsupported", "transcribe-fail", "net-fail"]);
+  const FALLBACK_KINDS = new Set(["service-down", "unsupported", "transcribe-fail", "net-fail", "key-not-set"]);
   const startEngine = (engine: "browser" | "server" | "on-device", serverName?: SttMode) => {
     cur = engine;
     if (engine === "on-device") h.onEngine?.("on-device");
@@ -47,26 +46,19 @@ export function startListeningAuto(h: ListenHandlers): () => void {
   const wrapped: ListenHandlers = {
     ...h,
     onError: (msg, kind) => {
-      // Fallback ladder, one hop per tap: keyed server → free browser →
-      // on-device Whisper. Device-level errors (mic denied/busy) and empty
-      // captures pass straight through — retrying elsewhere can't fix those.
-      if (!fellBack && kind && FALLBACK_KINDS.has(kind)) {
-        fellBack = true;
-        if (cur === "server") {
-          startEngine("browser");
-          return;
-        }
-        if (cur === "browser") {
-          startEngine("on-device");
-          return;
-        }
+      // Fallback ladder: keyed server → free browser → on-device Whisper.
+      // cur tracks the hop, so a second failure keeps moving down; device
+      // errors (mic denied/busy) and empty captures pass straight through.
+      if (kind && FALLBACK_KINDS.has(kind) && (cur === "server" || cur === "browser")) {
+        startEngine(cur === "server" ? "browser" : "on-device");
+        return;
       }
       h.onError?.(msg, kind);
     },
   };
   void getActiveStt().then((mode) => {
     if (cancelled) return;
-    if (fellBack) return; // fallback already engaged while flags resolved
+    if (cur !== null) return; // fallback already engaged while flags resolved
     const server = mode === "wispr" || mode === "sarvam";
     startEngine(server ? "server" : "browser", mode);
   });
@@ -227,6 +219,8 @@ export interface ListenHandlers {
   lang?: string;
   /** Message language (UI language — what the user READS). Defaults to lang. */
   uiLang?: string;
+  /** Microphone deviceId. Defaults to the user's saved choice, else system. */
+  deviceId?: string | null;
   /** 1.5 s silence auto-finalize so elderly aren't cut off mid-thought. */
   silenceMs?: number;
   onInterim?: (text: string) => void;
@@ -234,6 +228,48 @@ export interface ListenHandlers {
   onError?: (message: string, kind?: ListenErrorKind | "aborted") => void;
   /** Which engine actually handled this session (for the on-device badge). */
   onEngine?: (engine: "browser" | "wispr" | "sarvam" | "on-device") => void;
+}
+
+const MIC_DEVICE_KEY = "bhasha-mic-device";
+
+/** The user's chosen microphone (persisted), or null = system default. */
+export function selectedDeviceId(): string | null {
+  try {
+    if (typeof window === "undefined") return null;
+    return window.localStorage.getItem(MIC_DEVICE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveDeviceId(id: string | null): void {
+  try {
+    if (typeof window === "undefined") return;
+    if (id) window.localStorage.setItem(MIC_DEVICE_KEY, id);
+    else window.localStorage.removeItem(MIC_DEVICE_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+/** Usable input devices. Labels need a granted mic permission — call after
+ *  any successful getUserMedia, otherwise labels come back empty. */
+export async function listMicDevices(): Promise<MediaDeviceInfo[]> {
+  if (typeof window === "undefined" || !navigator.mediaDevices?.enumerateDevices) return [];
+  try {
+    const all = await navigator.mediaDevices.enumerateDevices();
+    return all.filter((d) => d.kind === "audioinput");
+  } catch {
+    return [];
+  }
+}
+
+/** getUserMedia constraints honouring an explicit or saved device choice. */
+export function micConstraints(deviceId?: string | null): MediaStreamConstraints {
+  const id = deviceId ?? selectedDeviceId();
+  return id
+    ? { audio: { deviceId: { exact: id }, echoCancellation: true, noiseSuppression: true } }
+    : { audio: true };
 }
 
 export function startListening(h: ListenHandlers): () => void {
@@ -464,7 +500,7 @@ export function startListeningWispr(h: ListenHandlers): () => void {
   };
 
   navigator.mediaDevices
-    .getUserMedia({ audio: true })
+    .getUserMedia(micConstraints(h.deviceId))
     .then((s) => {
       if (stopped) {
         s.getTracks().forEach((t) => t.stop());
@@ -574,7 +610,7 @@ export function diagnoseVoice(lang = "hi"): Promise<VoiceDiag[]> {
     !navigator.mediaDevices?.getUserMedia
       ? Promise.resolve({ key: "microphone", pass: false, detail: "unsupported" })
       : navigator.mediaDevices
-          .getUserMedia({ audio: true })
+          .getUserMedia(micConstraints())
           .then((s) => {
             s.getTracks().forEach((t) => t.stop());
             return { key: "microphone", pass: true, detail: "ok" } as VoiceDiag;
@@ -707,7 +743,7 @@ export function startListeningLocal(h: ListenHandlers): () => void {
   };
 
   navigator.mediaDevices
-    .getUserMedia({ audio: true })
+    .getUserMedia(micConstraints(h.deviceId))
     .then((s) => {
       if (stopped) {
         s.getTracks().forEach((t) => t.stop());
@@ -783,7 +819,8 @@ export function startListeningLocal(h: ListenHandlers): () => void {
  */
 export function monitorMicLevel(
   onLevel: (level: number) => void,
-  onFail?: () => void
+  onFail?: () => void,
+  deviceId?: string | null
 ): () => void {
   if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     onFail?.();
@@ -794,7 +831,7 @@ export function monitorMicLevel(
   let stream: MediaStream | null = null;
   let ctx: AudioContext | null = null;
   navigator.mediaDevices
-    .getUserMedia({ audio: true })
+    .getUserMedia(micConstraints(deviceId))
     .then((s) => {
       if (stopped) {
         s.getTracks().forEach((t) => t.stop());
