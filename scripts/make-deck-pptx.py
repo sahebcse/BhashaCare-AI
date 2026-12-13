@@ -225,9 +225,21 @@ def s2_problem(prs):
         q.font.size = Pt(17)
         q.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
         q.font.name = "Calibri"
-    bullets(slide, Inches(0.6), y + Inches(2.9), Inches(12), Inches(1.5), [
+    bullets(slide, Inches(0.6), y + Inches(2.9), Inches(12), Inches(1.0), [
         ("City telemedicine assumes typing, English, and 5G. In these villages, all three assumptions fail — every single day.", True),
-    ], size=19, color=TEAL_DARK)
+    ], size=17, color=TEAL_DARK)
+    bullets(slide, Inches(0.6), y + Inches(3.75), Inches(12), Inches(0.6), [
+        ("On the trail: one PHC trip costs a day's wage + transport — so a fever waits a week.", False),
+    ], size=14)
+    # Field evidence slot — fill after 3–5 phone interviews, keep the format.
+    ev = slide.shapes.add_textbox(Inches(0.6), y + Inches(4.35), Inches(12), Inches(0.5))
+    ev.text_frame.word_wrap = True
+    p = ev.text_frame.paragraphs[0]
+    p.text = "Trail voices [FIELD — e.g. “दवाई के लिए नीचे उतरना पड़ता है।” — villager, Gorkhey]: add 1–2 real quotes here."
+    p.font.size = Pt(12)
+    p.font.italic = True
+    p.font.color.rgb = MUTED
+    p.font.name = "Calibri"
     footer(slide, 2)
 
 
@@ -315,6 +327,24 @@ def s5_features(prs):
         "Confidence gate — weak audio re-asks, never guesses",
         "Dosage is NEVER invented — gaps flagged for the doctor",
     ])
+    # Why not the incumbents: one-line side-by-side (no extra slide).
+    strip = slide.shapes.add_shape(
+        MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.6), y + Inches(4.0), Inches(12.13), Inches(0.75))
+    strip.fill.solid()
+    strip.fill.fore_color.rgb = CARD_BG
+    strip.line.color.rgb = TEAL
+    strip.line.width = Pt(2)
+    t = slide.shapes.add_textbox(Inches(0.8), y + Inches(4.08), Inches(11.73), Inches(0.6))
+    tf = t.text_frame
+    tf.word_wrap = True
+    p = tf.paragraphs[0]
+    p.text = ("eSanjeevani: scheduled video + typing + 4G  ·  Practo: English-first, urban  ·  "
+              "BhashaCare: speak anytime, 2G, Hindi-first — zero typing")
+    p.font.size = Pt(13)
+    p.font.bold = True
+    p.font.color.rgb = TEAL_DARK
+    p.font.name = "Calibri"
+    p.alignment = PP_ALIGN.CENTER
     footer(slide, 5)
 
 
@@ -381,6 +411,15 @@ def s6_how(prs):
         q.font.color.rgb = INK
         q.font.name = "Calibri"
         q.space_after = Pt(4)
+    # Engineering proof, not claims: measured in this repo's QA gate.
+    proof = slide.shapes.add_textbox(Inches(0.6), y + Inches(4.05), Inches(12.13), Inches(0.5))
+    proof.text_frame.word_wrap = True
+    p = proof.text_frame.paragraphs[0]
+    p.text = "Proof, not claims: parse coverage ≥90% · 220+ tests green · tsc clean · cold boot with zero keys."
+    p.font.size = Pt(12)
+    p.font.bold = True
+    p.font.color.rgb = TEAL_DARK
+    p.font.name = "Calibri"
     footer(slide, 6)
 
 
@@ -397,6 +436,15 @@ def s7_mountains(prs):
     for i, (title, body) in enumerate(feats):
         card(slide, Inches(0.6) + (i % 2) * Inches(6.15), y + (i // 2) * Inches(1.9),
              Inches(5.85), Inches(1.7), title, body, title_size=18, body_size=14)
+    # STT wobble is tested, not hoped: 40+ utterance matrix, Hindi + 5 more.
+    wob = slide.shapes.add_textbox(Inches(0.6), y + Inches(3.85), Inches(12.13), Inches(0.5))
+    wob.text_frame.word_wrap = True
+    p = wob.text_frame.paragraphs[0]
+    p.text = "STT wobble-tested: “leli!”, “take in”, “kha liya” all resolve to Taken — 40+ utterance matrix, Hindi + 5 more languages."
+    p.font.size = Pt(12.5)
+    p.font.bold = True
+    p.font.color.rgb = TEAL_DARK
+    p.font.name = "Calibri"
     footer(slide, 7)
 
 
@@ -447,15 +495,27 @@ def s9_risks(prs):
     card(slide, Inches(0.6), y, Inches(5.85), Inches(3.6), "What we depend on", [
         "Browser speech recognition — FREE, no key (needs Chrome + signal)",
         "Wispr Flow Voice Interface — optional upgrade, hackathon-aligned",
+        "Sarvam STT ≈ ₹0.49/min · TTS ≈ ₹2/1K chars → ~₹2–3 per voice consult",
+        "Gemini-flash ≈ $0.30/1M in — paise per consult; pilot burn < ₹10K/mo",
         "Embedded database — FREE, single file; Postgres path for scale",
         "LLM extraction — optional; local parser is the offline default",
-    ])
+    ], body_size=13)
     card(slide, Inches(6.85), y, Inches(5.85), Inches(3.6), "How we stay safe", [
         "Confidence gate — weak audio re-prompts aloud, never guesses",
         "Every symptom & Rx is read back for explicit voice confirmation",
         "The doctor reviews and closes every case — no auto-diagnosis",
         "HIGH-severity cases show an urgent-clinic banner, not a prescription",
-    ])
+        "Consent vault + audit trail on every record view (DPDP-ready)",
+    ], body_size=13)
+    # What we genuinely don't know — the pilot's job to answer.
+    unk = slide.shapes.add_textbox(Inches(0.6), y + Inches(3.75), Inches(12.13), Inches(0.6))
+    unk.text_frame.word_wrap = True
+    p = unk.text_frame.paragraphs[0]
+    p.text = "What we don't know yet: dialect accuracy beyond Khadi Hindi · ASHA pull vs push — the pilot answers both."
+    p.font.size = Pt(12.5)
+    p.font.bold = True
+    p.font.color.rgb = TEAL_DARK
+    p.font.name = "Calibri"
     footer(slide, 9)
 
 
@@ -469,11 +529,11 @@ def s10_ask(prs):
     y = header(slide, "GO-TO-MARKET + THE ASK", "From one trail\nto 2–3 districts.")
     bullets(slide, Inches(0.6), y, Inches(6.3), Inches(4.7), [
         ("Beachhead: ASHA workers + PHCs — they own patient trust.", False),
-        ("Motion: 60-second speak-and-see demo camps, NGO drives.", False),
+        ("Pilot: 20 ASHAs × 50 patients = 1,000 users, 1 district, 60 days.", False),
+        ("SOM [FIELD]: ___ districts × ___ PHCs × ₹___/clinic/mo = ₹___/yr (NHM data).", False),
         ("Free for patients; per-clinic SaaS; NHM alignment for scale.", False),
-        ("Moat: Hinglish medical speech corpus + low-bandwidth-first UX.", False),
+        ("Moat-in-building: every consult grows our Hinglish corpus; low-bandwidth UX clinics can't copy-paste.", False),
         ("Round 3: SOS voice trigger, offline voice notes, reminders.", False),
-        ("With the right encouragement and support, this hackathon project becomes a real startup — care for lakhs of Indians: a healthier generation, medical relief for the elderly and the needy, real treatment in their comfort zone, with ease of access to actual health.", True),
         ("Quality healthcare, as natural as talking to a trusted family doctor.", True),
     ], size=15)
     footer(slide, 10)

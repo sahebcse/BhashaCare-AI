@@ -46,24 +46,33 @@ function heard(words: Set<string>, nospace: string, keys: string[]): boolean {
 
 // Whole-word keys are matched exactly; ≥4-char keys also match inside the
 // de-spaced utterance. All entries are stored de-spaced (no spaces).
+// Every language ships BOTH roman (browser STT) and native-script
+// (Sarvam STT) forms — Sarvam returns Devanagari for Hindi, so roman-only
+// keys silently miss "हां"/"ना" and trap the caller in re-ask loops.
 const TAKEN_KEYS = [
   "haan", "han", "ha", "yes", "yeah", "yep", "ok", "okay",
   "taken", "took", "take", "eaten", "ate", "done",
   "khali", "khaya", "khaliya", "peeli", "peeliya", "leli", "leliya", "hogaya",
-  // bn / mr / te / ta yes-words + common taken-verbs
   "hyan", "hyaan", "kheyechi", "hoy", "ho", "ghetli", "ghetla",
   "avunu", "veskunna", "veskunnanu", "aamam", "aamaam", "sapten",
+  "हाँ", "हां", "हा", "जी", "ले", "ली", "लीं", "लिया", "खा", "खाया", "खालिया",
+  "पी", "पीली", "हो", "गया", "होगया",
+  "হ্যাঁ", "খেয়েছি", "होय", "घेतली", "घेतला", "అవును", "ஆம்", "ஆமாம்",
 ];
 const MISSED_KEYS = [
   "nahi", "nahin", "na", "no", "nope", "miss", "missed", "skipped", "skip",
   "bhool", "bhoolgaya", "chhootgaya", "nahili",
   "khaini", "visarlo", "visarle", "ledu", "kadu", "tinaledu",
   "illai", "illa", "vendaam", "sapdala",
+  "नहीं", "नही", "ना", "छूट", "छूटी", "भूल", "भूली",
+  "না", "नाही", "नको", "विसरलो", "లేదు", "இல்லை", "வேண்டாம்",
 ];
 const LATER_KEYS = [
   "baadme", "baadmein", "later", "abhinahi", "ruk", "rukja", "thodider",
   "adheghante", "30min", "halfhour", "remind", "remindme", "snooze", "notnow",
   "yaaddilana", "pore", "nantar", "tarvata", "malli", "appuram", "piragu",
+  "बाद", "रुक", "रुको", "थोड़ी", "आधे", "घंटे",
+  "পরে", "नंतर", "తర్వాత", "మళ్లీ", "அப்புறம்", "பிறகு",
 ];
 const SIDE_RE = /(chakkar|dizzy|ulti|vomit|dard|pain|ult|side.?effect|ajeeb|ghabra)/i;
 

@@ -31,7 +31,8 @@ export default function RemindersPage() {
   const [items, setItems] = useState<Reminder[]>([]);
   const [acked, setAcked] = useState<AckState>({});
   const [listeningFor, setListeningFor] = useState<string | null>(null);
-  const [heard, setHeard] = useState("");
+  // Heard text is per-card: one card's mic must never paint the others.
+  const [heard, setHeard] = useState<Record<string, string>>({});
   // Voice pre-selects a button (highlighted); Confirm commits it. Nothing
   // is ever saved from voice alone — no yes/no re-ask loop.
   const [pending, setPending] = useState<Record<string, "taken" | "missed" | "snoozed">>({});
@@ -72,7 +73,12 @@ export default function RemindersPage() {
         delete next[key];
         return next;
       });
-      setHeard("");
+      setHeard((h) => {
+        if (!(key in h)) return h;
+        const next = { ...h };
+        delete next[key];
+        return next;
+      });
     }
   };
 
@@ -83,16 +89,20 @@ export default function RemindersPage() {
       return;
     }
     stopSpeaking();
-    setHeard("");
+    setHeard((h) => {
+      const next = { ...h };
+      delete next[`${id}:${slot}`];
+      return next;
+    });
     setListeningFor(`${id}:${slot}`);
     stopRef.current = startListening({
       lang,
       uiLang: lang,
       onFinal: (text) => {
         setListeningFor(null);
-        setHeard(text);
-        const ans = readAnswer(text);
         const key = `${id}:${slot}`;
+        setHeard((h) => ({ ...h, [key]: text }));
+        const ans = readAnswer(text);
         if (ans.status === "unclear") {
           // Heard but not understood: show the text, leave all buttons
           // unselected — the user taps (no re-ask loop).
@@ -124,6 +134,7 @@ export default function RemindersPage() {
         const key = `${r.id}:${r.slot}`;
         const done = acked[key];
         const pend = pending[key];
+        const heardText = heard[key];
         const active = listeningFor === key;
         return (
           <Card key={key}>
@@ -180,8 +191,8 @@ export default function RemindersPage() {
               </div>
             )}
             {active && <p className="mt-2 text-sm font-bold text-slate-600">{tr("home.listening")}</p>}
-            {heard && listeningFor === null && !done && (
-              <p className="mt-2 text-sm italic text-slate-500">“{heard}”</p>
+            {heardText && listeningFor === null && !done && (
+              <p className="mt-2 text-sm italic text-slate-500">“{heardText}”</p>
             )}
             {pend && !done && (
               <div className="mt-2">

@@ -194,3 +194,59 @@ export async function understandRxSplit(
     : [];
   return { medicines, advice };
 }
+
+const CALL_LANG_NAMES: Record<string, string> = {
+  hi: "Hindi",
+  en: "English",
+  bn: "Bengali",
+  mr: "Marathi",
+  te: "Telugu",
+  ta: "Tamil",
+};
+
+export interface CallReplyUnderstanding {
+  intent: "taken" | "missed" | "snoozed" | "question" | "unclear";
+  /** One-sentence answer in the patient's language (question intent only). */
+  reply: string;
+}
+
+/**
+ * Conversational fallback for care calls: when the deterministic phrase
+ * matcher hears something it cannot classify ("which medicine?", long
+ * rambling answers, heavy code-mix), Gemini reads the reply in the context
+ * of the question just asked and returns a strict intent. Rules keep it
+ * demo-safe: it may only answer from the given medicine name, never
+ * diagnose, change a dose, or dismiss a symptom. Keyless callers never
+ * reach here (route checks llmConfigured first).
+ */
+export async function understandCallReply(input: {
+  utterance: string;
+  question: string;
+  lang: string;
+  medicine: string;
+}): Promise<CallReplyUnderstanding> {
+  const langName = CALL_LANG_NAMES[input.lang] ?? "Hindi";
+  const raw = await chatComplete([
+    {
+      role: "system",
+      content: `You help a medicine-reminder phone call for a rural Indian patient. Reply with ONLY JSON: {"intent":"taken|missed|snoozed|question|unclear","reply":"..."}. Intents: taken = they took the dose; missed = they did not; snoozed = later/remind me; question = they asked something instead of answering; unclear = anything else. For question intent, reply with ONE short sentence in ${langName} answering ONLY from this fact: their medicine is "${input.medicine}". Never diagnose, never change a dose, never dismiss a symptom. For other intents reply is "".`,
+    },
+    {
+      role: "user",
+      content: `Asked (${langName}): "${input.question}"\nPatient replied: "${input.utterance.slice(0, 500)}"`,
+    },
+  ]);
+  const o = extractJsonObject(raw) as Record<string, unknown>;
+  const intent: unknown = o.intent;
+  const reply = typeof o.reply === "string" ? o.reply.slice(0, 300) : "";
+  if (
+    intent !== "taken" &&
+    intent !== "missed" &&
+    intent !== "snoozed" &&
+    intent !== "question" &&
+    intent !== "unclear"
+  ) {
+    throw new LlmError("bad-payload", "call understanding returned no intent");
+  }
+  return { intent, reply };
+}

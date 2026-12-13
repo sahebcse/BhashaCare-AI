@@ -10,6 +10,7 @@ import {
   safetyLine,
   type CallTurn,
 } from "@/lib/call-engine";
+import { getProviderFlags } from "@/lib/providers";
 
 /**
  * Finale — append a turn and get the engine's reply. Code owns the script:
@@ -56,8 +57,42 @@ export async function PATCH(
   const answer = readAnswer(parsed.data.text);
   const script = JSON.parse((row.script as string) || "[]") as { step: string; line: string }[];
   const lastStep = script.length > 0 ? script[script.length - 1].step : "greeting";
+  const vars = {
+    medicine: plan?.medicine ?? (lang === "en" ? "your medicine" : "दवाई"),
+    doseLine: plan?.doseLine ?? "",
+    summary: "",
+    next: "8",
+  };
   let agentText: string;
   let step = nextStep(turns, answer, lastStep);
+  // Conversational fallback: the deterministic matcher missed AND we have
+  // an LLM key → Gemini reads the reply against the question just asked.
+  // intents rejoin the normal flow; a patient question gets a one-line
+  // answer plus the original question again (never advances the script).
+  // Keyless → falls through to the fixed retry line below.
+  let questionPreface = "";
+  if (answer.status === "unclear" && !answer.redFlag && getProviderFlags().llmConfigured) {
+    try {
+      const { understandCallReply } = await import("@/lib/llm");
+      const u = await understandCallReply({
+        utterance: parsed.data.text,
+        question: script.length > 0 ? script[script.length - 1].line : "",
+        lang,
+        medicine: plan?.medicine ?? "",
+      });
+      if (u.intent === "question" && u.reply) {
+        step = "medicine";
+        questionPreface = `${u.reply} `;
+      } else if (u.intent === "taken" || u.intent === "missed" || u.intent === "snoozed") {
+        answer.status = u.intent;
+        answer.reason = parsed.data.text;
+        answer.confidence = 0.7;
+        step = nextStep(turns, answer, lastStep);
+      }
+    } catch {
+      /* fall through to the fixed retry line */
+    }
+  }
   if (answer.redFlag) {
     step = "done";
     agentText = safetyLine(lang);
@@ -94,15 +129,12 @@ export async function PATCH(
     }
     agentText = `${agentLine("snoozeOk", lang)}`;
     audit(caller.id, "call.snooze30", undefined, `${id}:${hh}:${mm}`);
-  } else if (step === "medicine" && answer.status === "unclear") {
+  } else if (step === "medicine" && answer.status === "unclear" && !questionPreface) {
     agentText = agentLine("retry", lang);
+  } else if (questionPreface) {
+    agentText = questionPreface + agentLine(step, lang, vars);
   } else {
-    agentText = agentLine(step, lang, {
-      medicine: plan?.medicine ?? (lang === "en" ? "your medicine" : "दवाई"),
-      doseLine: plan?.doseLine ?? "",
-      summary: "",
-      next: "8",
-    });
+    agentText = agentLine(step, lang, vars);
   }
   turns.push({ speaker: "agent", text: agentText });
   script.push({ step, line: agentText });

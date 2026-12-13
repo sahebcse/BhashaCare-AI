@@ -41,6 +41,17 @@ describe("voice ack synonyms (STT wobble-proof)", () => {
     expect(readAnswer("aamam").status).toBe("taken");
     expect(readAnswer("hyaan").status).toBe("taken");
   });
+  it("Devanagari (Sarvam native script): ha/na/baad-mein work", () => {
+    for (const t of ["हां।", "हां", "हाँ", "ले ली!", "ले ली", "खा लिया।", "हो गया"]) {
+      expect(readAnswer(t).status, t).toBe("taken");
+    }
+    for (const t of ["ना।", "ना", "नहीं ली", "छूट गई", "भूल गया"]) {
+      expect(readAnswer(t).status, t).toBe("missed");
+    }
+    for (const t of ["बाद में", "बाद में।", "रुको", "आधे घंटे बाद"]) {
+      expect(readAnswer(t).status, t).toBe("snoozed");
+    }
+  });
   it("other-language later words resolve to snoozed", () => {
     expect(readAnswer("pore").status).toBe("snoozed");
     expect(readAnswer("nantar").status).toBe("snoozed");
