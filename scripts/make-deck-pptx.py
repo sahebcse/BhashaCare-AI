@@ -231,15 +231,6 @@ def s2_problem(prs):
     bullets(slide, Inches(0.6), y + Inches(3.75), Inches(12), Inches(0.6), [
         ("On the trail: one PHC trip costs a day's wage + transport — so a fever waits a week.", False),
     ], size=14)
-    # Field evidence slot — fill after 3–5 phone interviews, keep the format.
-    ev = slide.shapes.add_textbox(Inches(0.6), y + Inches(4.35), Inches(12), Inches(0.5))
-    ev.text_frame.word_wrap = True
-    p = ev.text_frame.paragraphs[0]
-    p.text = "Trail voices [FIELD — e.g. “दवाई के लिए नीचे उतरना पड़ता है।” — villager, Gorkhey]: add 1–2 real quotes here."
-    p.font.size = Pt(12)
-    p.font.italic = True
-    p.font.color.rgb = MUTED
-    p.font.name = "Calibri"
     footer(slide, 2)
 
 
@@ -258,7 +249,9 @@ def s3_users(prs):
           "Dictates prescriptions hands-free instead of typing notes.",
           "Speaks his language; each patient hears him in theirs."]),
         ("HELPER — ASHA worker",
-         ["Helps patients procure medicines; liaises with doctors for extra help",
+         ["Meena never needs her own phone —",
+          "the ASHA worker's device is the clinic.",
+          "Helps patients procure medicines; liaises with doctors for extra help",
           "and cross-village medical arrangements.",
           "Follows up with patients and doctors on priority, frequent-review cases.",
           "Everyone speaks their own language — language dependency ends."]),
@@ -339,7 +332,7 @@ def s5_features(prs):
     tf.word_wrap = True
     p = tf.paragraphs[0]
     p.text = ("eSanjeevani: scheduled video + typing + 4G  ·  Practo: English-first, urban  ·  "
-              "BhashaCare: speak anytime, 2G, Hindi-first — zero typing")
+              "BhashaCare: speak on 2G, Hindi-first — no typing, no reading")
     p.font.size = Pt(13)
     p.font.bold = True
     p.font.color.rgb = TEAL_DARK
@@ -412,14 +405,19 @@ def s6_how(prs):
         q.font.name = "Calibri"
         q.space_after = Pt(4)
     # Engineering proof, not claims: measured in this repo's QA gate.
-    proof = slide.shapes.add_textbox(Inches(0.6), y + Inches(4.05), Inches(12.13), Inches(0.5))
+    proof = slide.shapes.add_textbox(Inches(0.6), y + Inches(3.9), Inches(12.13), Inches(0.85))
     proof.text_frame.word_wrap = True
     p = proof.text_frame.paragraphs[0]
-    p.text = "Proof, not claims: parse coverage ≥90% · 220+ tests green · tsc clean · cold boot with zero keys."
+    p.text = "Request path: mic → /api/parse → queue → dictate → /api/prescribe → Listen — keyless default, keyed upgrade."
     p.font.size = Pt(12)
     p.font.bold = True
     p.font.color.rgb = TEAL_DARK
     p.font.name = "Calibri"
+    q = proof.text_frame.add_paragraph()
+    q.text = "Proof: parse-hinglish line coverage ≥90% (QA gate) · 220+ tests green · tsc clean · cold boot with zero keys."
+    q.font.size = Pt(11)
+    q.font.color.rgb = MUTED
+    q.font.name = "Calibri"
     footer(slide, 6)
 
 
@@ -437,7 +435,7 @@ def s7_mountains(prs):
         card(slide, Inches(0.6) + (i % 2) * Inches(6.15), y + (i // 2) * Inches(1.9),
              Inches(5.85), Inches(1.7), title, body, title_size=18, body_size=14)
     # STT wobble is tested, not hoped: 40+ utterance matrix, Hindi + 5 more.
-    wob = slide.shapes.add_textbox(Inches(0.6), y + Inches(3.85), Inches(12.13), Inches(0.5))
+    wob = slide.shapes.add_textbox(Inches(0.6), y + Inches(3.8), Inches(12.13), Inches(0.8))
     wob.text_frame.word_wrap = True
     p = wob.text_frame.paragraphs[0]
     p.text = "STT wobble-tested: “leli!”, “take in”, “kha liya” all resolve to Taken — 40+ utterance matrix, Hindi + 5 more languages."
@@ -445,6 +443,11 @@ def s7_mountains(prs):
     p.font.bold = True
     p.font.color.rgb = TEAL_DARK
     p.font.name = "Calibri"
+    q = wob.text_frame.add_paragraph()
+    q.text = "Every viewer hears the same case in their own language — drug names untouched."
+    q.font.size = Pt(12)
+    q.font.color.rgb = MUTED
+    q.font.name = "Calibri"
     footer(slide, 7)
 
 
@@ -508,10 +511,10 @@ def s9_risks(prs):
         "Consent vault + audit trail on every record view (DPDP-ready)",
     ], body_size=13)
     # What we genuinely don't know — the pilot's job to answer.
-    unk = slide.shapes.add_textbox(Inches(0.6), y + Inches(3.75), Inches(12.13), Inches(0.6))
+    unk = slide.shapes.add_textbox(Inches(0.6), y + Inches(3.7), Inches(12.13), Inches(0.85))
     unk.text_frame.word_wrap = True
     p = unk.text_frame.paragraphs[0]
-    p.text = "What we don't know yet: dialect accuracy beyond Khadi Hindi · ASHA pull vs push — the pilot answers both."
+    p.text = "What we don't know yet: dialect accuracy beyond Khadi Hindi · ASHA pull vs push — the pilot answers both. Spend capped: keyless by default, keyed features per-clinic caps + kill-switch."
     p.font.size = Pt(12.5)
     p.font.bold = True
     p.font.color.rgb = TEAL_DARK
@@ -530,7 +533,7 @@ def s10_ask(prs):
     bullets(slide, Inches(0.6), y, Inches(6.3), Inches(4.7), [
         ("Beachhead: ASHA workers + PHCs — they own patient trust.", False),
         ("Pilot: 20 ASHAs × 50 patients = 1,000 users, 1 district, 60 days.", False),
-        ("SOM [FIELD]: ___ districts × ___ PHCs × ₹___/clinic/mo = ₹___/yr (NHM data).", False),
+        ("SOM: ~32,000 PHCs nationally (RHS 2022-23); beachhead 500 hill PHCs × ₹2,000/mo (illustrative) ≈ ₹1.2 Cr/yr.", False),
         ("Free for patients; per-clinic SaaS; NHM alignment for scale.", False),
         ("Moat-in-building: every consult grows our Hinglish corpus; low-bandwidth UX clinics can't copy-paste.", False),
         ("Round 3: SOS voice trigger, offline voice notes, reminders.", False),

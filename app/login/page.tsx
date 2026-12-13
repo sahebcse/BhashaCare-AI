@@ -84,8 +84,9 @@ function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next") || "/";
-  const { select } = useMockUser();
+  const { user, ready, select } = useMockUser();
   const { tr, lang } = useI18n();
+  const signedIn = ready && !!user;
   const [role, setRole] = useState<RoleKey>("PATIENT");
   const [picked, setPicked] = useState<Record<RoleKey, string>>({
     DOCTOR: MOCK_USERS.find((u) => u.role === "DOCTOR")!.email,
@@ -132,10 +133,10 @@ function LoginInner() {
   return (
     <div className="mx-auto w-full max-w-5xl">
       <h1 className="text-2xl font-extrabold text-slate-900" lang={lang}>
-        {tr("login.title")}
+        {signedIn ? tr("login.switch") : tr("login.title")}
       </h1>
       <p className="mt-1 text-sm text-slate-500" lang={lang}>
-        {tr("login.sub")}
+        {signedIn ? `${tr("login.current")} ${user?.name ?? ""} — ${tr("login.sub")}` : tr("login.sub")}
       </p>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -204,7 +205,7 @@ function LoginInner() {
                 className="min-h-[48px] flex-1 rounded-xl border border-slate-200 px-3"
               />
               <Button disabled={busy} onClick={manual}>
-                {tr("login.signIn")}
+                {busy ? tr("login.signingIn") : signedIn ? tr("login.switch") : tr("login.signIn")}
               </Button>
             </div>
             {emailError && <p className="mt-1 text-sm text-red-700">{tr("login.unknown")}</p>}
