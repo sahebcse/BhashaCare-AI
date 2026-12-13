@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { SymptomCard } from "@/components/case/SymptomCard";
@@ -64,6 +64,40 @@ export function CaseDetail({ id }: { id: string }) {
   const [translatedRecap, setTranslatedRecap] = useState<string[]>([]);
   const [showTranslated, setShowTranslated] = useState(false);
   const [translating, setTranslating] = useState(false);
+  // Auto-translate tracking: viewer language ≠ case language → fetch once
+  // per case+language (ref, not state, so no render loop).
+  const autoRef = useRef("");
+
+  // Discussion summary + advice always render in the VIEWER's language:
+  // auto-translated via Gemini on load (cached per case+language), source
+  // text with the keyless badge when no key is set.
+  useEffect(() => {
+    if (!data || !recap || lang === data.lang) return;
+    const adv = ((data.prescription?.advice ?? []) as unknown[]).filter(
+      (a): a is string => typeof a === "string" && a.length > 0
+    );
+    const texts = [...adv, ...recap.bullets].slice(0, 10);
+    if (texts.length === 0) return;
+    const key = `${data.id}:${lang}:${texts.length}`;
+    if (autoRef.current === key) return;
+    autoRef.current = key;
+    void fetch("/api/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ texts, from: data.lang, to: lang }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { translations?: string[] } | null) => {
+        if (j && Array.isArray(j.translations) && j.translations.length === texts.length) {
+          setTranslatedAdvice(j.translations.slice(0, adv.length));
+          setTranslatedRecap(j.translations.slice(adv.length));
+          setShowTranslated(true);
+        }
+      })
+      .catch(() => {
+        /* keep source text */
+      });
+  }, [data, recap, lang, id]);
 
   // On-demand cross-language viewing: English Rx → Hindi (or any of the
   // six) for the patient, Hindi transcript → English for the record.
@@ -191,16 +225,21 @@ export function CaseDetail({ id }: { id: string }) {
   const rxItems = (data.prescription?.items ?? []) as LocalDoseItem[];
   const advice = (data.prescription?.advice ?? []) as unknown[];
   const adviceList = advice.filter((a): a is string => typeof a === "string" && a.length > 0);
-  // Spoken language leads: a Hindi dictation must not render as Hindi text
-  // when the doctor spoke English (and vice versa).
-  const caseLang = (["hi", "en", "bn", "mr", "te", "ta"] as const).includes(data.lang as never)
-    ? data.lang
-    : lang;
-  const rxText = rxItems.length > 0 ? rxSentence(caseLang, rxItems) : "";
+  // Prescription audio follows the VIEWER's language (drug names stay in
+  // English inside rxSentence); text instructions fall back to stored Hi/En.
+  const rxText = rxItems.length > 0 ? rxSentence(lang, rxItems) : "";
   const instructions =
-    caseLang === "en" && data.prescription?.instructionsEn
+    lang === "en" && data.prescription?.instructionsEn
       ? (data.prescription.instructionsEn as string)
       : (data.prescription?.instructionsHi ?? "");
+  const adviceSpoken = (
+    showTranslated && translatedAdvice.length > 0 ? translatedAdvice : adviceList
+  ).join(" ");
+  const recapSpoken = (
+    showTranslated && translatedRecap.length > 0
+      ? translatedRecap
+      : (recap?.bullets ?? [])
+  ).join(" ");
 
   return (
     <div className="flex flex-col gap-4" lang={lang}>
@@ -277,6 +316,11 @@ export function CaseDetail({ id }: { id: string }) {
               <li key={i}>{b}</li>
             ))}
           </ul>
+          {recapSpoken && (
+            <div className="mt-2">
+              <ListenButton text={recapSpoken} lang={lang} natural />
+            </div>
+          )}
         </Card>
       )}
 
@@ -305,11 +349,16 @@ export function CaseDetail({ id }: { id: string }) {
                   )
                 )}
               </ul>
+              {adviceSpoken && (
+                <div className="mt-2">
+                  <ListenButton text={adviceSpoken} lang={lang} natural />
+                </div>
+              )}
             </Card>
           )}
           {rxText && (
             <>
-              <ListenButton text={rxText} lang={caseLang} natural />
+              <ListenButton text={rxText} lang={lang} natural />
               {lang !== data.lang && (
                 <p className="text-center text-sm text-slate-500">{tr("case.hearMine")}</p>
               )}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { callTurnSchema } from "@/lib/validators";
 import { getCaller, canSeePatient, audit } from "@/lib/api-auth";
@@ -6,8 +7,7 @@ import {
   readAnswer,
   nextStep,
   agentLine,
-  SAFETY_LINE_HI,
-  SAFETY_LINE_EN,
+  safetyLine,
   type CallTurn,
 } from "@/lib/call-engine";
 
@@ -54,11 +54,13 @@ export async function PATCH(
   turns.push({ speaker: "patient", text: parsed.data.text });
 
   const answer = readAnswer(parsed.data.text);
+  const script = JSON.parse((row.script as string) || "[]") as { step: string; line: string }[];
+  const lastStep = script.length > 0 ? script[script.length - 1].step : "greeting";
   let agentText: string;
-  let step = nextStep(turns, answer);
+  let step = nextStep(turns, answer, lastStep);
   if (answer.redFlag) {
     step = "done";
-    agentText = lang === "en" ? SAFETY_LINE_EN : SAFETY_LINE_HI;
+    agentText = safetyLine(lang);
     db.prepare(
       "INSERT INTO messages (id, patientId, audience, body, channel, status) VALUES (?, ?, 'family', ?, 'inapp', 'logged')"
     ).run(
@@ -70,11 +72,30 @@ export async function PATCH(
     audit(caller.id, "call.redflag", undefined, `${id}:${parsed.data.text.slice(0, 80)}`);
   } else if (step === "done") {
     agentText = agentLine("closing", lang);
+  } else if (step === "snoozeOk") {
+    // Patient confirmed: book a real 30-minute follow-up — a scheduled call
+    // row (visible in history) + snooze the active medicine plan.
+    const dueAt = new Date(Date.now() + 30 * 60 * 1000);
+    const hh = String(dueAt.getHours()).padStart(2, "0");
+    const mm = String(dueAt.getMinutes()).padStart(2, "0");
+    db.prepare(
+      "INSERT INTO calls (id, patientId, kind, status, script, turns) VALUES (?, ?, 'scheduled', 'ringing', ?, ?)"
+    ).run(
+      `call-${randomUUID().slice(0, 8)}`,
+      row.patientId as string,
+      JSON.stringify([{ step: "snoozeOk", line: agentLine("snoozeOk", lang) }]),
+      JSON.stringify([{ speaker: "agent", text: agentLine("snoozeOk", lang) }])
+    );
+    if (plan) {
+      db.prepare("UPDATE reminders SET snoozeUntil = ? WHERE patientId = ? AND active = 1").run(
+        dueAt.toISOString(),
+        row.patientId as string
+      );
+    }
+    agentText = `${agentLine("snoozeOk", lang)}`;
+    audit(caller.id, "call.snooze30", undefined, `${id}:${hh}:${mm}`);
   } else if (step === "medicine" && answer.status === "unclear") {
-    agentText =
-      lang === "en"
-        ? "Sorry, I did not catch that. Just say yes or no."
-        : "माफ़ कीजिए, सुन नहीं पाई। सिर्फ़ हाँ या ना बोलिए।";
+    agentText = agentLine("retry", lang);
   } else {
     agentText = agentLine(step, lang, {
       medicine: plan?.medicine ?? (lang === "en" ? "your medicine" : "दवाई"),
@@ -84,14 +105,13 @@ export async function PATCH(
     });
   }
   turns.push({ speaker: "agent", text: agentText });
-  const script = JSON.parse((row.script as string) || "[]") as { step: string; line: string }[];
   script.push({ step, line: agentText });
-  const status = step === "done" ? "done" : "active";
+  const status = step === "done" || step === "snoozeOk" ? "done" : "active";
   db.prepare("UPDATE calls SET turns = ?, script = ?, status = ? WHERE id = ?").run(
     JSON.stringify(turns),
     JSON.stringify(script),
     status,
     id
   );
-  return NextResponse.json({ agentText, step, status, answer });
+  return NextResponse.json({ agentText, step, status, answer, lang });
 }

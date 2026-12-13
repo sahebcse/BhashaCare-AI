@@ -40,7 +40,7 @@ import {
 } from "@/lib/parse-hinglish";
 import { toast } from "@/lib/toast";
 
-type Phase = "idle" | "listening" | "parsing" | "answering" | "reviewing" | "saving" | "queued";
+type Phase = "idle" | "listening" | "parsing" | "answering" | "reviewing" | "confirmed" | "saving" | "queued";
 
 interface ChatTurn {
   role: "patient" | "assistant";
@@ -340,6 +340,15 @@ export default function Home() {
     if (attachRef.current) attachRef.current.value = "";
   };
 
+  /** "Yes, correct" only acknowledges the parse — the case is created
+   *  solely by the Submit button below (with reports attached). */
+  const acknowledge = () => {
+    stopRef.current?.();
+    stopSpeaking();
+    if (!parse) return;
+    setPhase("confirmed");
+  };
+
   const confirmCase = async () => {
     stopRef.current?.();
     stopSpeaking();
@@ -556,7 +565,7 @@ export default function Home() {
               <MicButton
                 listening={phase === "listening"}
                 onTap={startMic}
-                disabled={phase === "parsing" || phase === "saving"}
+                disabled={phase === "parsing" || phase === "saving" || phase === "confirmed"}
                 labelSpeak={tr("home.micHint")}
                 labelListening={tr("home.listening")}
                 unsupportedNote={tr("home.typeFallback")}
@@ -634,7 +643,7 @@ export default function Home() {
               </p>
             )}
 
-            {parse && (phase === "reviewing" || phase === "saving") && (
+            {parse && (phase === "reviewing" || phase === "saving" || phase === "confirmed") && (
               <>
                 <div className="flex flex-wrap gap-2">
                   {engine && (
@@ -703,9 +712,24 @@ export default function Home() {
                 </Card>
                 <ConfirmBar
                   active={phase === "reviewing"}
-                  onYes={confirmCase}
+                  onYes={acknowledge}
                   onNo={reset}
                 />
+                {phase === "confirmed" && (
+                  <div className="flex flex-col gap-2 rounded-2xl bg-teal-800 p-4 text-white" lang={lang}>
+                    <p className="text-center text-sm text-teal-50">{tr("home.confirmedHint")}</p>
+                    <Button
+                      onClick={() => void confirmCase()}
+                      className="min-h-[56px] text-lg"
+                      style={{ backgroundColor: "#ffffff", color: "#0f766e" }}
+                    >
+                      {tr("home.submitCase")}
+                    </Button>
+                    <Button variant="secondary" onClick={reset}>
+                      {tr("home.newCase")}
+                    </Button>
+                  </div>
+                )}
                 {phase === "saving" && (
                   <p className="animate-pulse text-center text-teal-800">{tr("home.saving")}</p>
                 )}

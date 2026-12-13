@@ -86,5 +86,5 @@ export async function POST(req: Request) {
   ).run(id, patientId, kind, JSON.stringify(script), JSON.stringify([{ speaker: "agent", text: first }]));
   audit(caller.id, "call.ring", undefined, `${kind}:${patientId}`);
   const row = db.prepare("SELECT * FROM calls WHERE id = ?").get(id);
-  return NextResponse.json(withTurns(row as Record<string, unknown>), { status: 201 });
+  return NextResponse.json({ ...withTurns(row as Record<string, unknown>), lang }, { status: 201 });
 }

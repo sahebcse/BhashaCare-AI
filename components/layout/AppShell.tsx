@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { MockUserBar, useMockUser } from "./MockUserBar";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
@@ -9,8 +10,14 @@ import { useI18n } from "@/components/i18n/LanguageContext";
 import { canAccessDoctor, showCallsNav, showFamilyNav, showAshaNav } from "@/lib/mock-users";
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const { tr } = useI18n();
   const { user } = useMockUser();
+  // Hidden demo route: full-bleed slide viewer, no header/nav/footer.
+  // (Hooks stay above the early return so hook order never changes.)
+  if (pathname === "/deck" || pathname?.startsWith("/deck/")) {
+    return <>{children}</>;
+  }
   const showDoctor = canAccessDoctor(user);
   // Each role sees only its own doors (page/API guards unchanged).
   const showCalls = showCallsNav(user);

@@ -34,7 +34,7 @@ interface QueueCase {
   assigneeName?: string | null;
 }
 
-type QFilter = "all" | "mine" | "unassigned" | "urgent";
+type QFilter = "all" | "mine" | "unassigned" | "urgent" | "done";
 
 const TONE = { LOW: "good", MEDIUM: "warn", HIGH: "bad" } as const;
 
@@ -44,6 +44,8 @@ export default function DoctorPage() {
   const { tr, lang } = useI18n();
   const [queue, setQueue] = useState<QueueCase[]>([]);
   const [filter, setFilter] = useState<QFilter>("all");
+  // Past patients: completed cases for re-checking feedback + files.
+  const [doneCases, setDoneCases] = useState<QueueCase[]>([]);
   const [selected, setSelected] = useState<QueueCase | null>(null);
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");
@@ -71,6 +73,11 @@ export default function DoctorPage() {
     } else {
       setLoadFailed(true);
     }
+  }, []);
+
+  const loadDone = useCallback(async () => {
+    const res = await fetch("/api/cases?status=done");
+    if (res.ok) setDoneCases(await res.json());
   }, []);
 
   useEffect(() => {
@@ -237,23 +244,33 @@ export default function DoctorPage() {
         <h1 className="text-2xl font-extrabold text-slate-900">
           {tr("doctor.title")}{" "}
           <Badge tone="neutral">
-            {visible.length} {tr("doctor.waiting")}
+            {filter === "done" ? doneCases.length : visible.length}{" "}
+            {filter === "done" ? tr("status.done") : tr("doctor.waiting")}
           </Badge>
         </h1>
         <div className="flex gap-1" role="tablist" aria-label={tr("assign.label")}>
-          {(["all", "mine", "unassigned", "urgent"] as QFilter[]).map((f) => (
+          {(["all", "mine", "unassigned", "urgent", "done"] as QFilter[]).map((f) => (
             <button
               key={f}
               type="button"
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f);
+                if (f === "done") {
+                  setSelected(null);
+                  void loadDone();
+                }
+              }}
               className={`min-h-[44px] rounded-lg px-3 text-sm font-bold ${
                 filter === f ? "bg-teal-700 text-white" : "bg-teal-50 text-teal-800 hover:bg-teal-100"
               }`}
             >
-              {tr(`assign.${f}`)}
+              {f === "done" ? tr("status.done") : tr(`assign.${f}`)}
             </button>
           ))}
-          <Button variant="ghost" onClick={() => void load()}>
+          <Button
+            variant="ghost"
+            onClick={() => void (filter === "done" ? loadDone() : load())}
+          >
             {tr("doctor.refresh")}
           </Button>
           <button
@@ -295,6 +312,35 @@ export default function DoctorPage() {
         </Card>
       )}
 
+      {filter === "done" ? (
+        <>
+          {doneCases.length === 0 && (
+            <Card>
+              <p className="text-slate-600">{tr("doctor.doneEmpty")}</p>
+            </Card>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {doneCases.map((c) => (
+              <Link
+                key={c.id}
+                href={`/case/${c.id}`}
+                className="min-h-[56px] rounded-2xl border border-teal-100 bg-white p-4 shadow-sm transition hover:shadow"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={TONE[c.severity]}>{tr(`sev.${c.severity}`)}</Badge>
+                  <span className="font-bold text-slate-900">{c.patientName}</span>
+                  <Badge tone="good">{tr("status.done")}</Badge>
+                </div>
+                <p className="mt-1 line-clamp-2 text-sm text-slate-600">{c.transcript}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {new Date(c.createdAt).toLocaleDateString()} · {c.id}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
       {!loadFailed && visible.length === 0 && (
         <Card>
           <p className="text-slate-600">{tr("doctor.empty")}</p>
@@ -451,6 +497,8 @@ export default function DoctorPage() {
             </div>
           )}
         </Card>
+      )}
+        </>
       )}
     </div>
   );

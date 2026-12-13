@@ -43,6 +43,10 @@ yarn-error.log*
 __pycache__/
 *.tsbuildinfo
 
+# generated deck slide images (regenerate: pdftoppm -png -r 150
+# pitch-deck/finale-deck/BhashaCare-finale.pdf public/deck/slide)
+/public/deck/
+
 # video production (large, generated — never commit; only script + captions stay)
 videos/*
 !videos/script.md

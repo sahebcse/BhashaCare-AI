@@ -32,6 +32,9 @@ export default function RemindersPage() {
   const [acked, setAcked] = useState<AckState>({});
   const [listeningFor, setListeningFor] = useState<string | null>(null);
   const [heard, setHeard] = useState("");
+  // Voice pre-selects a button (highlighted); Confirm commits it. Nothing
+  // is ever saved from voice alone — no yes/no re-ask loop.
+  const [pending, setPending] = useState<Record<string, "taken" | "missed" | "snoozed">>({});
   const stopRef = useRef<(() => void) | null>(null);
 
   const load = useCallback(async () => {
@@ -61,7 +64,14 @@ export default function RemindersPage() {
       body: JSON.stringify({ status, slot, note }),
     });
     if (res.ok) {
-      setAcked((a) => ({ ...a, [`${id}:${slot}`]: status }));
+      const key = `${id}:${slot}`;
+      setAcked((a) => ({ ...a, [key]: status }));
+      setPending((p) => {
+        if (!(key in p)) return p;
+        const next = { ...p };
+        delete next[key];
+        return next;
+      });
       setHeard("");
     }
   };
@@ -82,8 +92,19 @@ export default function RemindersPage() {
         setListeningFor(null);
         setHeard(text);
         const ans = readAnswer(text);
-        if (ans.status === "unclear") return; // heard text shown; tap to confirm
-        void ack(id, slot, ans.status, ans.reason);
+        const key = `${id}:${slot}`;
+        if (ans.status === "unclear") {
+          // Heard but not understood: show the text, leave all buttons
+          // unselected — the user taps (no re-ask loop).
+          setPending((p) => {
+            if (!(key in p)) return p;
+            const next = { ...p };
+            delete next[key];
+            return next;
+          });
+          return;
+        }
+        setPending((p) => ({ ...p, [key]: ans.status as "taken" | "missed" | "snoozed" }));
       },
       onError: () => setListeningFor(null),
     });
@@ -102,6 +123,7 @@ export default function RemindersPage() {
       {rows.map((r) => {
         const key = `${r.id}:${r.slot}`;
         const done = acked[key];
+        const pend = pending[key];
         const active = listeningFor === key;
         return (
           <Card key={key}>
@@ -125,13 +147,24 @@ export default function RemindersPage() {
             </div>
             {!done && (
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button onClick={() => void ack(r.id, r.slot, "taken")}>
+                <Button
+                  onClick={() => void ack(r.id, r.slot, "taken")}
+                  className={pend === "taken" ? "ring-2 ring-teal-900 ring-offset-2" : ""}
+                >
                   {tr("dose.taken")}
                 </Button>
-                <Button onClick={() => void ack(r.id, r.slot, "missed")} variant="secondary">
+                <Button
+                  onClick={() => void ack(r.id, r.slot, "missed")}
+                  variant="secondary"
+                  className={pend === "missed" ? "ring-2 ring-orange-700 ring-offset-2" : ""}
+                >
                   {tr("dose.missed")}
                 </Button>
-                <Button onClick={() => void ack(r.id, r.slot, "snoozed")} variant="secondary">
+                <Button
+                  onClick={() => void ack(r.id, r.slot, "snoozed")}
+                  variant="secondary"
+                  className={pend === "snoozed" ? "ring-2 ring-orange-700 ring-offset-2" : ""}
+                >
                   {tr("dose.snooze")}
                 </Button>
                 <button
@@ -148,7 +181,14 @@ export default function RemindersPage() {
             )}
             {active && <p className="mt-2 text-sm font-bold text-slate-600">{tr("home.listening")}</p>}
             {heard && listeningFor === null && !done && (
-              <p className="mt-2 text-sm italic text-slate-500">“{heard}” — {tr("home.reviewQ")}</p>
+              <p className="mt-2 text-sm italic text-slate-500">“{heard}”</p>
+            )}
+            {pend && !done && (
+              <div className="mt-2">
+                <Button onClick={() => void ack(r.id, r.slot, pend)}>
+                  {tr("dose.confirm")}
+                </Button>
+              </div>
             )}
           </Card>
         );

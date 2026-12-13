@@ -21,8 +21,17 @@ interface Stats {
   segments: { id: string; name: string; taken: number; missed: number; rate: number | null; segment: string }[];
 }
 
+interface PatientCase {
+  id: string;
+  patientId: string;
+  patientName: string;
+  status: string;
+  createdAt: string;
+}
+
 /** Finale — ASHA field board: load, adherence, low stock, urgent calls,
- *  patient segments + CSV, medicine-plan wizard, family composer. */
+ *  patient segments + CSV, medicine-plan wizard, family composer,
+ *  per-patient cases (Rx + reports live on each case page). */
 export default function AshaPage() {
   const { user, ready } = useMockUser();
   const { tr, lang } = useI18n();
@@ -32,10 +41,14 @@ export default function AshaPage() {
   const [msg, setMsg] = useState("");
   const [msgPat, setMsgPat] = useState("u-meena");
   const [msgListening, setMsgListening] = useState(false);
+  // Per-patient case index: prescriptions + reports open from each case page.
+  const [patientCases, setPatientCases] = useState<PatientCase[]>([]);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/asha", { headers: authHeaders() });
     if (res.ok) setStats(await res.json());
+    const cs = await fetch("/api/cases", { headers: authHeaders() });
+    if (cs.ok) setPatientCases(await cs.json());
   }, []);
 
   useEffect(() => {
@@ -141,6 +154,36 @@ export default function AshaPage() {
               </Badge>
             </li>
           )) ?? <p className="text-sm text-slate-500">{tr("common.loading")}</p>}
+        </ul>
+      </Card>
+      <Card>
+        <h2 className="font-extrabold">🧑‍⚕️ {tr("asha.patients")}</h2>
+        <p className="mt-1 text-sm text-slate-600">{tr("asha.patientsHint")}</p>
+        <ul className="mt-2 flex flex-col gap-2">
+          {Object.values(
+            patientCases.reduce<Record<string, PatientCase[]>>((acc, c) => {
+              (acc[c.patientId] = acc[c.patientId] ?? []).push(c);
+              return acc;
+            }, {})
+          ).map((cases) => (
+            <li key={cases[0].patientId} className="rounded-xl bg-slate-50 p-3">
+              <p className="text-sm font-bold text-slate-900">{cases[0].patientName}</p>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {cases.map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/case/${c.id}`}
+                    className="rounded-lg bg-white px-3 py-2 text-xs font-bold text-teal-800 shadow-sm hover:bg-teal-50"
+                  >
+                    {c.id} · {tr(`status.${c.status}`)}
+                  </Link>
+                ))}
+              </div>
+            </li>
+          ))}
+          {patientCases.length === 0 && (
+            <li className="text-sm text-slate-500">{tr("common.loading")}</li>
+          )}
         </ul>
       </Card>
       <div className="grid gap-4 sm:grid-cols-2">

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { useMockUser } from "@/components/layout/MockUserBar";
 import { authHeaders } from "@/lib/mock-auth";
 import { useI18n } from "@/components/i18n/LanguageContext";
-import { startListeningAuto as startListening, speak, stopSpeaking } from "@/lib/voice";
+import { startListeningAuto as startListening, speak, stopSpeaking, speakNatural } from "@/lib/voice";
 import { speechLang } from "@/lib/i18n";
 
 interface CallRow {
@@ -18,6 +18,17 @@ interface CallRow {
   turns: { speaker: string; text: string }[];
   redFlag: number;
   createdAt: string;
+  lang?: string;
+}
+
+/** Speak agent audio in the line's own language: Sarvam natural voice when
+ *  keyed, browser voice otherwise. Never speaks empty/punctuation-only
+ *  strings (that chimed as a stray "!" on some voices). */
+async function speakLine(text: string, sayLang: string): Promise<void> {
+  const t = (text ?? "").trim();
+  if (!/[\p{L}\p{N}]/u.test(t)) return;
+  const ok = await speakNatural(t, sayLang);
+  if (!ok) speak(t, speechLang(sayLang));
 }
 
 /** Finale — simulated care calls. Patient rings / accepts and speaks;
@@ -65,7 +76,7 @@ export default function CallsPage() {
       const c: CallRow = await res.json();
       setCalls((cs) => [c, ...cs]);
       setOpen(c);
-      speak(c.turns[0]?.text ?? "", speechLang(lang));
+      void speakLine(c.turns[0]?.text ?? "", c.lang ?? lang);
     }
   };
 
@@ -81,7 +92,7 @@ export default function CallsPage() {
     setTyped("");
     setInterim("");
     if (!res.ok) return;
-    const { agentText, step, status } = await res.json();
+    const { agentText, step, status, lang: sayLang } = await res.json();
     setOpen((o) =>
       o
         ? {
@@ -91,7 +102,7 @@ export default function CallsPage() {
           }
         : o
     );
-    speak(agentText, speechLang(step === "done" ? lang : lang));
+    void speakLine(agentText, sayLang ?? lang);
     if (step === "done" || status === "done") {
       stopRef.current?.();
       setListening(false);

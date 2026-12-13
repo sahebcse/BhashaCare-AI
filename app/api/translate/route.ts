@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     const raw = await chatComplete([
       {
         role: "system",
-        content: `Translate each numbered medical line into ${LANG_NAMES[to]}. Keep medicine names and dosages exactly as-is (transliterate drug names into the target script, never translate them). Reply with ONLY a JSON object: {"translations":["...", ...]} in the same order, same count. No explanations.`,
+        content: `Translate each numbered medical line into ${LANG_NAMES[to]}. Keep medicine names and dosages byte-identical in Latin script — never translate or transliterate drug names, only the surrounding instructions. Reply with ONLY a JSON object: {"translations":["...", ...]} in the same order, same count. No explanations.`,
       },
       {
         role: "user",

@@ -6,7 +6,8 @@ import { useI18n } from "@/components/i18n/LanguageContext";
 import { Button } from "@/components/ui/Button";
 
 /**
- * Voice confirm gate (plan.md §3: case created ONLY after confirm).
+ * Voice confirm gate (plan.md §3: "yes" only acknowledges the parse —
+ * the doctor case is created solely by the Submit button).
  * Listens 8 s for haan/na; tap buttons always available (never blocks).
  */
 export function ConfirmBar({
